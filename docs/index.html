@@ -60,7 +60,7 @@ footer option { color: #000 }
 </head>
 <body>
 <header>
-  <h1 data-t="title"></h1>
+  <h1>tellatale</h1>
   <p data-t="about"></p>
 </header>
 <div class="screen"><canvas width="256" height="240" tabindex="0" aria-label="NES"></canvas></div>
@@ -86,11 +86,11 @@ footer option { color: #000 }
 import { Nes } from './nes.js'
 
 const TEXT = {
-  en: { title: 'The Old Man', about: 'He has guarded this dungeon for three hundred years. Every word is worked out by a tiny language model on an NES. Find the key, open the door.', move: 'choose', a: 'ask, next', b: 'delete', start: 'send', select: 'back', on: 'Sound on', off: 'Sound off', rom: 'Download the ROM', how: 'How it works', fail: 'The cartridge did not load. Please reload the page.' },
-  'zh-CN': { title: '守门的老头', about: '他守了三百年地牢。他说的每个字，都由一个跑在 NES 上的微型语言模型现场算出来。问出钥匙在哪，把门打开。他只懂英文。', move: '选择', a: '提问、继续', b: '删除', start: '发送', select: '返回', on: '声音：开', off: '声音：关', rom: '下载 ROM', how: '技术实现', fail: '卡带没有载入，请刷新页面。' },
-  'zh-TW': { title: '守門的老頭', about: '他守了三百年地牢。他說的每個字，都由一個跑在 NES 上的微型語言模型現場算出來。問出鑰匙在哪，把門打開。他只懂英文。', move: '選擇', a: '提問、繼續', b: '刪除', start: '送出', select: '返回', on: '聲音：開', off: '聲音：關', rom: '下載 ROM', how: '技術實作', fail: '卡匣沒有載入，請重新整理頁面。' },
-  ja: { title: '門番の老人', about: '三百年、ダンジョンを守ってきた老人。その言葉はすべて、ファミコンで動く小さな言語モデルがその場で考えます。鍵のありかを聞き出し、扉を開けてください。話せるのは英語だけです。', move: '選ぶ', a: '質問・次へ', b: '削除', start: '送る', select: '戻る', on: '音：オン', off: '音：オフ', rom: 'ROMをダウンロード', how: '仕組み', fail: 'カセットを読み込めませんでした。ページを再読み込みしてください。' },
-  ko: { title: '문지기 노인', about: '삼백 년 동안 던전을 지켜 온 노인. 그가 하는 모든 말은 NES에서 도는 아주 작은 언어 모델이 그 자리에서 만들어 냅니다. 열쇠가 어디 있는지 알아내 문을 여세요. 영어만 알아듣습니다.', move: '선택', a: '질문, 다음', b: '삭제', start: '보내기', select: '뒤로', on: '소리 켬', off: '소리 끔', rom: 'ROM 내려받기', how: '작동 원리', fail: '카트리지를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.' },
+  en: { about: 'An old man has guarded this dungeon for three hundred years. Every word is worked out by a tiny language model on an NES. Find the key, open the door.', move: 'choose', a: 'ask, next', b: 'delete', start: 'send', select: 'back', on: 'Sound on', off: 'Sound off', rom: 'Download the ROM', how: 'How it works', fail: 'The cartridge did not load. Please reload the page.' },
+  'zh-CN': { about: '老头守了三百年地牢。他说的每个字，都由一个跑在 NES 上的微型语言模型现场算出来。问出钥匙在哪，把门打开。他只懂英文。', move: '选择', a: '提问、继续', b: '删除', start: '发送', select: '返回', on: '声音：开', off: '声音：关', rom: '下载 ROM', how: '技术实现', fail: '卡带没有载入，请刷新页面。' },
+  'zh-TW': { about: '老頭守了三百年地牢。他說的每個字，都由一個跑在 NES 上的微型語言模型現場算出來。問出鑰匙在哪，把門打開。他只懂英文。', move: '選擇', a: '提問、繼續', b: '刪除', start: '送出', select: '返回', on: '聲音：開', off: '聲音：關', rom: '下載 ROM', how: '技術實作', fail: '卡匣沒有載入，請重新整理頁面。' },
+  ja: { about: '三百年、ダンジョンを守ってきた老人。その言葉はすべて、ファミコンで動く小さな言語モデルがその場で考えます。鍵のありかを聞き出し、扉を開けてください。話せるのは英語だけです。', move: '選ぶ', a: '質問・次へ', b: '削除', start: '送る', select: '戻る', on: '音：オン', off: '音：オフ', rom: 'ROMをダウンロード', how: '仕組み', fail: 'カセットを読み込めませんでした。ページを再読み込みしてください。' },
+  ko: { about: '삼백 년 동안 던전을 지켜 온 노인. 그가 하는 모든 말은 NES에서 도는 아주 작은 언어 모델이 그 자리에서 만들어 냅니다. 열쇠가 어디 있는지 알아내 문을 여세요. 영어만 알아듣습니다.', move: '선택', a: '질문, 다음', b: '삭제', start: '보내기', select: '뒤로', on: '소리 켬', off: '소리 끔', rom: 'ROM 내려받기', how: '작동 원리', fail: '카트리지를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.' },
 }
 const $ = q => document.querySelector(q)
 const store = { get: k => { try { return localStorage.getItem(k) } catch {} }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} } }
