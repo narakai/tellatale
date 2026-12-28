@@ -1,6 +1,7 @@
 # make           build build/oldman.nes
 # make run       build and open in Mesen
 # make test      build and check everything in headless Mesen
+# make test-web  the page in docs/: a whole game in its emulator (needs node)
 # make test-net  only the network: equal to the reference, and how fast
 MESEN := tools/mesen/Mesen.app
 ROM   := build/oldman.nes
@@ -9,7 +10,7 @@ INC   := src/nes.inc src/net.inc
 AS    := ca65 -g -I src -I build --bin-include-dir build
 NET   := scripts/compile_net.py scripts/oldman.py model/oldman.json
 
-.PHONY: all run test test-net clean
+.PHONY: all run test test-net test-web web clean
 .DELETE_ON_ERROR:
 all: $(ROM)
 
@@ -50,3 +51,10 @@ test-net: build/net-test.nes
 
 clean:
 	rm -rf build
+
+# The page to play on: docs/ is served by GitHub Pages.
+web: $(ROM)
+	cp $(ROM) docs/oldman.nes
+
+test-web: web
+	python3 tests/web.py

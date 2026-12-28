@@ -4,6 +4,8 @@
 
 一個跑在 NES 上的微型語言模型，扮演一位守了三百年地牢的老頭。他記性很差，卻堅信自己無所不知。
 
+**[在瀏覽器裡直接玩](https://narakai.github.io/nes-oldman/)**，電腦和手機都行。也可以下載 [ROM](https://github.com/narakai/nes-oldman/releases/latest)，用支援 mapper 30 的模擬器打開。
+
 <p>
   <img src="docs/menu.png" width="32%" alt="問題選單">
   <img src="docs/first.png" width="32%" alt="他的回答">
@@ -18,6 +20,7 @@
     make run      # 在 Mesen 裡打開（可用 build/oldman.dbg 做原始碼層級除錯）
     make test     # 無介面 Mesen：玩完整局，檢查每句回答和耗時
     make test-net # 只測網路：是否與標準答案一致，有多快
+    make test-web # 試玩網頁：在它自己的模擬器裡玩完整局，逐句核對（需要 Node.js）
 
 ## 玩法
 
@@ -186,7 +189,8 @@ PRG：bank 0–22 是網路，其餘到 30 為止空著（填雜訊），bank 31
 | `train/corpus.py` | 故事，以及他學過的每一句話 |
 | `train/model.py`、`train/train.py`、`train/mend.py` | 網路和訓練 |
 | `model/oldman.json` | 訓練好的模型 |
-| `tests/` | 無介面測試：`net.py` 測網路，`run.py` 測整局和損壞的 ROM |
+| `tests/` | 無介面測試：`net.py` 測網路，`run.py` 測整局和損壞的 ROM，`web.py` 測試玩網頁 |
+| `docs/` | 本文的圖，以及試玩網頁：`index.html` 和專門為它寫的小型 NES 模擬器 `nes.js` |
 
 ## 改程式碼前要知道
 

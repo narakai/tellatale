@@ -5,6 +5,9 @@ English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [�
 A tiny language model on the NES, playing an old man who has guarded a dungeon for three
 hundred years. His memory is terrible. He is sure he knows everything.
 
+**[Play it in your browser](https://narakai.github.io/nes-oldman/)**, on a computer or a phone. Or download the
+[ROM](https://github.com/narakai/nes-oldman/releases/latest) for an emulator that knows mapper 30.
+
 <p>
   <img src="docs/menu.png" width="32%" alt="The menu of questions">
   <img src="docs/first.png" width="32%" alt="He answers">
@@ -19,6 +22,7 @@ Needs `cc65`, Python 3 (standard library only), and Mesen 2 in `tools/mesen/`.
     make run      # open in Mesen (source-level debugging via build/oldman.dbg)
     make test     # headless Mesen: plays a whole game, checks every reply and the timing
     make test-net # only the network: equal to the reference, and how fast
+    make test-web # the page: whole games in its own emulator, every reply checked (needs Node.js)
 
 ## Play
 
@@ -232,7 +236,8 @@ Retraining needs PyTorch in `.venv` (Python 3.11):
 | `train/corpus.py` | the story and every line he learned from |
 | `model/oldman.json` | the trained model |
 | `train/model.py`, `train/train.py`, `train/mend.py` | the network and its training |
-| `tests/` | headless tests: `net.py` the network, `run.py` a whole game and damaged ROMs |
+| `tests/` | headless tests: `net.py` the network, `run.py` a whole game and damaged ROMs, `web.py` the page |
+| `docs/` | this page's pictures, and the page to play on: `index.html` with `nes.js`, a small NES written for it |
 
 ## Before you change the code
 

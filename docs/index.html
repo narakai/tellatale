@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Old Man: a language model on the NES</title>
+<meta name="description" content="Talk to an old man who has guarded a dungeon for three hundred years. A tiny language model, running on an NES in your browser.">
+<meta property="og:title" content="The Old Man">
+<meta property="og:description" content="A tiny language model on the NES. Ask him anything.">
+<meta property="og:image" content="https://narakai.github.io/nes-oldman/first.png">
+<meta name="theme-color" content="#0c0b12">
+<link rel="icon" href="data:,">
+<style>
+:root { --ink: #f3dfc4; --dim: #a99680; --frame: #7d4b22; --gold: #ecb65c; --panel: #17141f }
+* { box-sizing: border-box; margin: 0 }
+html { background: #0c0b12; color: var(--ink); -webkit-text-size-adjust: 100% }
+body { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+  padding: max(18px, env(safe-area-inset-top)) 16px max(18px, env(safe-area-inset-bottom));
+  font: 15px/1.6 "Avenir Next", "Segoe UI", "PingFang SC", "PingFang TC", "Hiragino Sans", "Apple SD Gothic Neo", "Noto Sans CJK SC", sans-serif }
+h1 { font: 400 clamp(26px, 4.4vw, 34px)/1.2 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Songti SC", "Songti TC", "Hiragino Mincho ProN", AppleMyungjo, serif; letter-spacing: .01em }
+header { text-align: center; display: grid; gap: 6px; justify-items: center }
+header p { color: var(--dim); max-width: 34em; text-wrap: balance }
+.screen { position: relative; width: min(100%, 768px, calc((100dvh - 250px) * 16 / 15)); min-width: min(100%, 256px) }
+canvas { display: block; width: 100%; aspect-ratio: 256 / 240; image-rendering: pixelated; background: #000; border-radius: 6px; box-shadow: 0 0 0 1px #2b2130, 0 18px 60px #0009; outline: none }
+canvas:focus-visible { box-shadow: 0 0 0 2px var(--gold) }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent }
+.keys { color: var(--dim); display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px }
+kbd { font: 12px/1 ui-monospace, Menlo, Consolas, monospace; color: var(--ink); background: var(--panel); border: 1px solid #3a3040; border-bottom-width: 2px; border-radius: 4px; padding: 3px 6px; margin-right: 6px; display: inline-block }
+footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; color: var(--dim); font-size: 14px }
+footer a, footer button, footer select { color: var(--dim); text-decoration: none; transition: color .15s }
+footer a:hover, footer button:hover, footer select:hover { color: var(--gold) }
+footer select { font: inherit; background: none; border: 0; cursor: pointer }
+footer option { color: #000 }
+.pad { display: none; width: 100%; max-width: 480px; justify-content: space-between; align-items: center; gap: 12px }
+.cross { display: grid; grid-template: repeat(3, 50px) / repeat(3, 50px) }
+.cross button { background: var(--panel); color: var(--dim); font-size: 14px }
+.cross [data-b="16"] { grid-area: 1 / 2; border-radius: 9px 9px 0 0 }
+.cross [data-b="64"] { grid-area: 2 / 1; border-radius: 9px 0 0 9px }
+.cross i { grid-area: 2 / 2; background: var(--panel) }
+.cross [data-b="128"] { grid-area: 2 / 3; border-radius: 0 9px 9px 0 }
+.cross [data-b="32"] { grid-area: 3 / 2; border-radius: 0 0 9px 9px }
+.round { display: flex; gap: 14px; align-items: center }
+.round button { width: 66px; height: 66px; border-radius: 50%; background: #a5402c; color: var(--ink); font-size: 20px; box-shadow: 0 4px 0 #6b2417 }
+.small { display: flex; flex-direction: column; gap: 12px }
+.small button { padding: 5px 12px; border-radius: 99px; background: var(--panel); color: var(--dim); font-size: 12px }
+.pad button.on { filter: brightness(1.45); transform: translateY(1px) }
+@media (pointer: coarse) {
+  .pad { display: flex }
+  .keys { display: none }
+  body { justify-content: flex-start; gap: 14px }
+  .screen { width: min(100%, 512px, calc((100dvh - 330px) * 16 / 15)) }
+}
+@media (max-width: 430px) {
+  .cross { grid-template: repeat(3, 44px) / repeat(3, 44px) }
+  .round { gap: 10px } .round button { width: 56px; height: 56px }
+  .small button { padding: 5px 9px } .pad { gap: 6px }
+}
+@media (max-width: 350px) { .cross { grid-template: repeat(3, 38px) / repeat(3, 38px) } .round { gap: 8px } .round button { width: 48px; height: 48px } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-t="title"></h1>
+  <p data-t="about"></p>
+</header>
+<div class="screen"><canvas width="256" height="240" tabindex="0" aria-label="NES"></canvas></div>
+<div class="keys">
+  <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><span data-t="move"></span></span>
+  <span><kbd>Space</kbd><span data-t="a"></span></span>
+  <span><kbd>⌫</kbd><span data-t="b"></span></span>
+  <span><kbd>Enter</kbd><span data-t="start"></span></span>
+  <span><kbd>Esc</kbd><span data-t="select"></span></span>
+</div>
+<div class="pad">
+  <div class="cross"><button data-b="16" aria-label="Up">▲</button><button data-b="64" aria-label="Left">◀</button><i></i><button data-b="128" aria-label="Right">▶</button><button data-b="32" aria-label="Down">▼</button></div>
+  <div class="small"><button data-b="4">SELECT</button><button data-b="8">START</button></div>
+  <div class="round"><button data-b="2">B</button><button data-b="1">A</button></div>
+</div>
+<footer>
+  <button id="sound" aria-pressed="true"></button>
+  <a href="oldman.nes" download data-t="rom"></a>
+  <a href="https://github.com/narakai/nes-oldman" id="how" data-t="how"></a>
+  <select id="lang" aria-label="Language"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="ja">日本語</option><option value="ko">한국어</option></select>
+</footer>
+<script type="module">
+import { Nes } from './nes.js'
+
+const TEXT = {
+  en: { title: 'The Old Man', about: 'He has guarded this dungeon for three hundred years. Every word is worked out by a tiny language model on an NES. Find the key, open the door.', move: 'choose', a: 'ask, next', b: 'delete', start: 'send', select: 'back', on: 'Sound on', off: 'Sound off', rom: 'Download the ROM', how: 'How it works', fail: 'The cartridge did not load. Please reload the page.' },
+  'zh-CN': { title: '守门的老头', about: '他守了三百年地牢。他说的每个字，都由一个跑在 NES 上的微型语言模型现场算出来。问出钥匙在哪，把门打开。他只懂英文。', move: '选择', a: '提问、继续', b: '删除', start: '发送', select: '返回', on: '声音：开', off: '声音：关', rom: '下载 ROM', how: '技术实现', fail: '卡带没有载入，请刷新页面。' },
+  'zh-TW': { title: '守門的老頭', about: '他守了三百年地牢。他說的每個字，都由一個跑在 NES 上的微型語言模型現場算出來。問出鑰匙在哪，把門打開。他只懂英文。', move: '選擇', a: '提問、繼續', b: '刪除', start: '送出', select: '返回', on: '聲音：開', off: '聲音：關', rom: '下載 ROM', how: '技術實作', fail: '卡匣沒有載入，請重新整理頁面。' },
+  ja: { title: '門番の老人', about: '三百年、ダンジョンを守ってきた老人。その言葉はすべて、ファミコンで動く小さな言語モデルがその場で考えます。鍵のありかを聞き出し、扉を開けてください。話せるのは英語だけです。', move: '選ぶ', a: '質問・次へ', b: '削除', start: '送る', select: '戻る', on: '音：オン', off: '音：オフ', rom: 'ROMをダウンロード', how: '仕組み', fail: 'カセットを読み込めませんでした。ページを再読み込みしてください。' },
+  ko: { title: '문지기 노인', about: '삼백 년 동안 던전을 지켜 온 노인. 그가 하는 모든 말은 NES에서 도는 아주 작은 언어 모델이 그 자리에서 만들어 냅니다. 열쇠가 어디 있는지 알아내 문을 여세요. 영어만 알아듣습니다.', move: '선택', a: '질문, 다음', b: '삭제', start: '보내기', select: '뒤로', on: '소리 켬', off: '소리 끔', rom: 'ROM 내려받기', how: '작동 원리', fail: '카트리지를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.' },
+}
+const $ = q => document.querySelector(q)
+const store = { get: k => { try { return localStorage.getItem(k) } catch {} }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} } }
+
+// ---------------------------------------------------------------- language
+const guess = () => {
+  for (const l of navigator.languages ?? [navigator.language]) {
+    if (/^zh\b.*(tw|hk|mo|hant)/i.test(l)) return 'zh-TW'
+    const hit = { zh: 'zh-CN', ja: 'ja', ko: 'ko', en: 'en' }[l.slice(0, 2)]
+    if (hit) return hit
+  }
+  return 'en'
+}
+let lang = TEXT[store.get('lang')] ? store.get('lang') : guess(), loud = store.get('sound') !== 'off'
+function speak() {
+  const t = TEXT[lang]
+  document.documentElement.lang = lang
+  for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t]
+  $('#sound').textContent = loud ? t.on : t.off
+  $('#sound').ariaPressed = loud
+  $('#how').href = 'https://github.com/narakai/nes-oldman' + (lang === 'en' ? '#how-it-works' : `/blob/main/README.${lang}.md`)
+  $('#lang').value = lang
+}
+$('#lang').onchange = e => { lang = e.target.value; store.set('lang', lang); speak(); canvas.focus() }
+
+// ---------------------------------------------------------------- buttons
+const canvas = $('canvas'), held = new Map(), taps = new Map() // a quick tap still lasts four frames
+const press = (key, bit) => { if (!held.has(key)) taps.set(key, [bit, 4]); held.set(key, bit); wake() }
+const KEYS = { ArrowUp: 16, ArrowDown: 32, ArrowLeft: 64, ArrowRight: 128, KeyW: 16, KeyS: 32, KeyA: 64, KeyD: 128,
+  Space: 1, KeyK: 1, KeyZ: 1, Backspace: 2, KeyJ: 2, KeyX: 2, Enter: 8, KeyI: 8, Escape: 4, KeyU: 4, ShiftRight: 4 }
+const inUse = e => e.target.closest?.('footer') || e.metaKey || e.ctrlKey || e.altKey
+addEventListener('keydown', e => {
+  if (inUse(e) || !KEYS[e.code]) return
+  e.preventDefault()
+  press(e.code, KEYS[e.code])
+})
+addEventListener('keyup', e => held.delete(e.code))
+addEventListener('blur', () => held.clear())
+for (const b of document.querySelectorAll('.pad button')) {
+  const up = () => { held.delete(b); b.classList.remove('on') }
+  b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); press(b, +b.dataset.b); b.classList.add('on') }
+  b.onpointerup = b.onpointercancel = b.onlostpointercapture = up
+  b.oncontextmenu = e => e.preventDefault()
+}
+const pads = () => {
+  let v = 0
+  for (const p of navigator.getGamepads?.() ?? []) {
+    if (!p) continue
+    const on = i => p.buttons[i]?.pressed
+    v |= (on(0) || on(1)) | (on(2) || on(3)) << 1 | on(8) << 2 | on(9) << 3
+    v |= (on(12) || p.axes[1] < -0.5) << 4 | (on(13) || p.axes[1] > 0.5) << 5 | (on(14) || p.axes[0] < -0.5) << 6 | (on(15) || p.axes[0] > 0.5) << 7
+  }
+  return v
+}
+
+// ---------------------------------------------------------------- sound: browsers allow it after the first press
+let audio, gain, due = 0
+function wake() {
+  if (!audio) {
+    audio = new AudioContext({ sampleRate: 48000 })
+    gain = audio.createGain()
+    gain.gain.value = loud ? 0.5 : 0
+    gain.connect(audio.destination)
+  }
+  if (audio.state !== 'running') audio.resume()
+}
+$('#sound').onclick = () => {
+  loud = !loud
+  store.set('sound', loud ? 'on' : 'off')
+  wake()
+  gain.gain.setTargetAtTime(loud ? 0.5 : 0, audio.currentTime, 0.01)
+  speak()
+  canvas.focus()
+}
+function play(samples) {
+  if (audio?.state !== 'running' || !samples.length) return
+  const buffer = audio.createBuffer(1, samples.length, 48000), from = audio.createBufferSource()
+  buffer.copyToChannel(Float32Array.from(samples), 0)
+  from.buffer = buffer
+  from.connect(gain)
+  if (due < audio.currentTime + 0.01 || due > audio.currentTime + 0.2) due = audio.currentTime + 0.05
+  from.start(due)
+  due += buffer.duration
+}
+
+// ---------------------------------------------------------------- run
+speak()
+try {
+  const answer = await fetch('oldman.nes')
+  if (!answer.ok) throw new Error(answer.status)
+  const nes = new Nes(new Uint8Array(await answer.arrayBuffer()))
+  const context = canvas.getContext('2d', { alpha: false }), image = new ImageData(new Uint8ClampedArray(nes.pixels.buffer), 256, 240)
+  const FRAME = 1000 / 60.0988
+  let last = performance.now(), owed = 0
+  const loop = now => {
+    owed = Math.min(owed + now - last, 12 * FRAME) // after a pause, go on instead of catching up
+    last = now
+    if (owed >= FRAME) {
+      let down = pads()
+      for (const b of held.values()) down |= b
+      const heard = []
+      for (; owed >= FRAME; owed -= FRAME) {
+        nes.buttons = down
+        for (const [key, tap] of taps) {
+          nes.buttons |= tap[0]
+          if (!--tap[1]) taps.delete(key)
+        }
+        nes.frame()
+        heard.push(...nes.samples)
+      }
+      play(heard)
+      context.putImageData(image, 0, 0)
+    }
+    requestAnimationFrame(loop)
+  }
+  requestAnimationFrame(loop)
+  canvas.focus({ preventScroll: true })
+} catch (e) {
+  console.error(e)
+  $('[data-t=about]').textContent = TEXT[lang].fail
+}
+</script>
+</body>
+</html>

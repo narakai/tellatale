@@ -4,6 +4,8 @@
 
 NES에서 돌아가는 아주 작은 언어 모델입니다. 삼백 년 동안 던전을 지켜 온 노인을 연기합니다. 기억력은 형편없지만, 자기는 모르는 것이 없다고 굳게 믿습니다.
 
+**[브라우저에서 바로 해 보기](https://narakai.github.io/nes-oldman/)**. 컴퓨터와 휴대폰 모두 됩니다. [ROM](https://github.com/narakai/nes-oldman/releases/latest)을 내려받아 mapper 30을 지원하는 에뮬레이터로 열 수도 있습니다.
+
 <p>
   <img src="docs/menu.png" width="32%" alt="질문 메뉴">
   <img src="docs/first.png" width="32%" alt="노인의 대답">
@@ -18,6 +20,7 @@ NES에서 돌아가는 아주 작은 언어 모델입니다. 삼백 년 동안 �
     make run      # Mesen으로 열기 (build/oldman.dbg로 소스 수준 디버깅)
     make test     # 화면 없는 Mesen으로 한 판을 끝까지 하며 모든 대답과 시간을 확인
     make test-net # 네트워크만: 기준과 같은지, 얼마나 빠른지
+    make test-web # 플레이 페이지: 전용 에뮬레이터로 한 판을 끝까지 하며 모든 대답을 확인 (Node.js 필요)
 
 ## 플레이
 
@@ -186,7 +189,8 @@ Mac의 PyTorch로 학습합니다. `train/corpus.py`에 이야기의 뼈대와 �
 | `train/corpus.py` | 이야기와 노인이 배운 모든 대사 |
 | `train/model.py`, `train/train.py`, `train/mend.py` | 네트워크와 학습 |
 | `model/oldman.json` | 학습된 모델 |
-| `tests/` | 화면 없는 테스트: `net.py`는 네트워크, `run.py`는 한 판 전체와 망가진 ROM |
+| `tests/` | 화면 없는 테스트: `net.py`는 네트워크, `run.py`는 한 판 전체와 망가진 ROM, `web.py`는 플레이 페이지 |
+| `docs/` | 이 문서의 그림과 플레이 페이지: `index.html`과 이를 위해 만든 작은 NES 에뮬레이터 `nes.js` |
 
 ## 코드를 고치기 전에
 

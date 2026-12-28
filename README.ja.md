@@ -4,6 +4,8 @@
 
 ファミコン（NES）で動く小さな言語モデルです。演じるのは、三百年ダンジョンを守ってきた老人。物覚えはひどいのに、自分は何でも知っていると信じています。
 
+**[ブラウザですぐに遊べます](https://narakai.github.io/nes-oldman/)**。パソコンでもスマートフォンでも動きます。[ROM](https://github.com/narakai/nes-oldman/releases/latest) をダウンロードして、mapper 30 に対応したエミュレータで開くこともできます。
+
 <p>
   <img src="docs/menu.png" width="32%" alt="質問のメニュー">
   <img src="docs/first.png" width="32%" alt="老人の返事">
@@ -18,6 +20,7 @@
     make run      # Mesen で開く（build/oldman.dbg でソースレベルのデバッグ可）
     make test     # 画面なしの Mesen で一局通し、返事と時間をすべて確認
     make test-net # ネットワークだけ：基準と一致するか、どれだけ速いか
+    make test-web # 遊べるページ：専用エミュレータで一局通し、返事をすべて確認（Node.js が必要）
 
 ## 遊び方
 
@@ -186,7 +189,8 @@ Mac の PyTorch で学習します。`train/corpus.py` に物語の骨組みと�
 | `train/corpus.py` | 物語と、老人が学んだすべての台詞 |
 | `train/model.py`、`train/train.py`、`train/mend.py` | ネットワークと学習 |
 | `model/oldman.json` | 学習済みモデル |
-| `tests/` | 画面なしのテスト。`net.py` はネットワーク、`run.py` は一局通しと壊れた ROM |
+| `tests/` | 画面なしのテスト。`net.py` はネットワーク、`run.py` は一局通しと壊れた ROM、`web.py` は遊べるページ |
+| `docs/` | この文書の図と、遊べるページ。`index.html` と、そのために書いた小さな NES エミュレータ `nes.js` |
 
 ## コードを変える前に
 
