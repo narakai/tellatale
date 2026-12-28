@@ -26,7 +26,8 @@ rng       = $E7                 ; 4 bytes
 wptr      = $EB                 ; count_weights only, while the network is not in use:
 sum       = $ED                 ; shared values live here too
 
-NEW       = $0200               ; the next state; after `settle`, a copy of the state in order
+NEW       = $0200               ; the next state; after `settle`, a copy of the state in order;
+                                ; while a letter is chosen, the habits that count for it
 GATE_C    = $0300               ; the story while he listens, the gist while he speaks, +127
 CAND_C    = $0400
 SNAP      = $0500               ; the state after his last reply, two values a byte
@@ -35,7 +36,8 @@ NOISE     = $C000               ; tables at the start of the fixed bank (build/t
 BLEND     = $C100
 LEVEL     = $C200 + 175         ; from -175 to 256
 EIGHT     = $C3B0
-CARDS     = 5                   ; the deal and the stage
+SYMBOLS   = 34
+CARDS     = 5                   ; the deal and the stage; then in `known` the subject
 
 ; ---------------------------------------------------------------- sums
 ; First what must be subtracted is added up: `ldy #high`, `lda`, `adc`... Then TURN, and
@@ -86,7 +88,7 @@ none:
     CARRY
 .endmacro
 
-; The gist starts from the story, which lies where the gist will go.
+; The gist starts from the story, which lies where the gist will go. A score starts from habit.
 .macro STORY where
     adc where
     CARRY

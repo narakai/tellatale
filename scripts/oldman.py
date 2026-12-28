@@ -7,6 +7,7 @@ Standard library only, and no multiplication in the network itself.
     python3 scripts/oldman.py "where is the key?"
 
 In the chat, a line such as BEHK1 sets the deal and the stage (see train/corpus.py).
+In the code, a sign after it is the subject that "why?" is about: BEHK1h.
 """
 import json
 import math
@@ -53,7 +54,9 @@ class OldMan:
     def __init__(self, path=MODEL, temperature=0.35):
         m = json.loads(Path(path).read_text())
         self.symbols, self.hidden, self.thresholds = m["symbols"], m["hidden"], m["thresholds"]
-        self.gate_thresholds, self.deals = m["gate_thresholds"], m["deals"]
+        self.deals = m["deals"]
+        self.gate_thresholds = m["gate_thresholds"]
+        self.pair = m["pair"]                  # what tends to follow the last two letters
         self.blend = blend_table(len(self.gate_thresholds), len(self.thresholds))
         self.cards = m["cards"]
         self.index = {c: i for i, c in enumerate(self.symbols)}
@@ -69,6 +72,7 @@ class OldMan:
 
     def reset(self):
         self.h = [self.start] * self.hidden
+        self.last = self.now = 0
 
     def listen(self, code):
         """While a question comes in he only has the story in mind, such as BEHK1."""
@@ -94,9 +98,11 @@ class OldMan:
             keep, cand = sum(g >= t for t in self.gate_thresholds), sum(c >= t for t in self.thresholds)
             new.append(self.blend[keep][self.h[i]][cand])
         self.h = new
+        self.last, self.now = self.now, x
 
     def scores(self):
-        return [self.dot(row) + b for row, b in zip(self.out_w, self.out_b)]
+        habit = self.pair[self.last][self.now]
+        return [self.dot(row) + b + p for row, b, p in zip(self.out_w, self.out_b, habit)]
 
     def choose(self, rng):
         noisy = [v + self.noise[rng.randrange(256)] for v in self.scores()]
@@ -135,17 +141,25 @@ def main():
     if len(sys.argv) > 1:
         print(capitals(man.reply(clean(" ".join(sys.argv[1:]), man.symbols), code)))
         return
+    sys.path.insert(0, str(MODEL.parent.parent / "train"))
+    from corpus import MARKS, subject
     print(f"story {code[:4]}, stage {code[4]}")
+    about = None
     while True:
         try:
             q = input("> ")
         except EOFError:
             break
         if len(q) == 5 and all(c in d for c, d in zip(q, man.deals + ["123"])):
-            code = q
+            code, about = q, None
             man.reset()
         elif q:
-            print(capitals(man.reply(clean(q, man.symbols), code)))
+            q, before = clean(q, man.symbols), about
+            about = subject(before, q, code[:4])
+            if about not in (before, "unknown"):    # a ready-made question on something new: a clear head
+                man.reset()
+                before = None
+            print(capitals(man.reply(q, code + MARKS.get(before, ""))))
 
 
 if __name__ == "__main__":

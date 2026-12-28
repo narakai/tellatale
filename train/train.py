@@ -12,29 +12,31 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from corpus import CARDS_IN, DEALS, SYMBOLS, conversation
+from corpus import CARDS_IN, DEALS, MARKS, SYMBOLS, conversation
 from model import Nails, OldMan
 
 RUNS = Path(__file__).resolve().parent / "runs"
 INDEX = {c: i for i, c in enumerate(SYMBOLS)}
 CODES = ["".join(c) for c in itertools.product(*DEALS, "123")]
 CODE_AT = {c: i for i, c in enumerate(CODES)}
-KNOWN = torch.tensor([[float(c in code) for c in CARDS_IN] for code in CODES])
+SUBJECTS = ["", *MARKS.values()]
+KNOWN = torch.tensor([[[float(c in code + mark) for c in CARDS_IN] for mark in SUBJECTS] for code in CODES])
 
 
 def stream(seed):
-    """Endless (input, target, keep-state, is his letter, counts-in-loss, story and stage). Only his own letters count."""
+    """Endless (input, target, keep-state, is his letter, counts-in-loss, story and
+    stage, subject). Only his own letters count."""
     rng = random.Random(seed)
     while True:
         text, his, known = "", [], []
         for _, _, code, q, r in conversation(rng):
             heard = q + "\n"
-            known += [CODE_AT[code]] * (len(heard) + len(r) + 1)
+            known += [(CODE_AT[code[:5]], SUBJECTS.index(code[5:]))] * (len(heard) + len(r) + 1)
             text += heard + r + "\n"
             his += [0] * len(heard) + [1] * (len(r) + 1)
         ids = [INDEX[c] for c in text]
         for i in range(len(ids) - 1):
-            yield ids[i], ids[i + 1] if his[i + 1] else 0, i > 0, his[i], his[i + 1], known[i]
+            yield ids[i], ids[i + 1] if his[i + 1] else 0, i > 0, his[i], his[i + 1], *known[i]
 
 
 ROWS, LENGTH, POOLS = 512, 2048, 24         # 24 pools of a million letters
@@ -48,7 +50,7 @@ def letters(job):
 
 def dataset(device, exam=256):
     """Generated once per version of the corpus, on all cores, then read from disk."""
-    source = (Path(__file__).parent / "corpus.py").read_bytes() + b"6 columns"
+    source = (Path(__file__).parent / "corpus.py").read_bytes() + b"7 columns"
     tag = hashlib.sha256(source).hexdigest()[:12]
     path = RUNS / f"data-{tag}.pt"
     if not path.exists():
@@ -56,19 +58,19 @@ def dataset(device, exam=256):
         jobs = [(1000 + i, ROWS * LENGTH // parts) for i in range((POOLS + 1) * parts)]
         with ProcessPoolExecutor() as ex:
             raw = b"".join(ex.map(letters, jobs))
-        torch.save(torch.frombuffer(bytearray(raw), dtype=torch.uint8).reshape(POOLS + 1, ROWS, LENGTH, 6), path)
+        torch.save(torch.frombuffer(bytearray(raw), dtype=torch.uint8).reshape(POOLS + 1, ROWS, LENGTH, 7), path)
     blocks = []
     for p in torch.load(path):
-        x, y, keep, talk, score, known = p.permute(2, 1, 0).to(device)
+        x, y, keep, talk, score, code, mark = p.permute(2, 1, 0).to(device)
         score = score * ((keep == 0).cumsum(0) > 0)     # a row may open in mid-conversation
-        blocks.append((x.int(), y.long(), keep.float().unsqueeze(-1), talk.float().unsqueeze(-1), score.float(), known.int()))
+        blocks.append((x.int(), y.long(), keep.float().unsqueeze(-1), talk.float().unsqueeze(-1), score.float(), code.int(), mark.int()))
     test = tuple(v[:exam] for v in blocks.pop())
     return blocks, test
 
 
 def loss_on(model, block, h=None):
-    x, y, keep, talk, score, known = block
-    story = KNOWN.to(x.device)[known]
+    x, y, keep, talk, score, code, mark = block
+    story = KNOWN.to(x.device)[code, mark]
     logits, h = model(x, keep, talk, story, h)
     score = score.flatten()
     ce = F.cross_entropy(logits.flatten(0, 1), y.flatten(), reduction="none")

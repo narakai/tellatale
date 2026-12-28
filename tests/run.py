@@ -52,8 +52,8 @@ def replay(log):
     for l in log:
         if not l.startswith("ASK "):
             continue
-        fresh, story, stage, asked, state = l.split()[1:]
-        code = "".join(d[c] for d, c in zip(man.deals, bytes.fromhex(story))) + "123"[int(stage, 16)]
+        fresh, story, stage, subject, asked, state = l.split()[1:]
+        code = "".join(d[c] for d, c in zip(man.deals, bytes.fromhex(story))) + "123"[int(stage, 16)] + ["", *man.cards[15:]][int(subject, 16)]
         asked = bytes.fromhex(asked)[:-1].decode()
         if fresh != "0":
             man.reset()

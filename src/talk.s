@@ -137,7 +137,9 @@ tell:
     sta known,x
     cpx #0
     bne @card
-    jmp listen
+    lda #$FF                    ; the subject is for take_row to say
+    sta known + CARDS
+    rts
 
 ; ---------------------------------------------------------------- menu
 ; Returns with the question in `asked`, partly or fully heard.
@@ -440,10 +442,16 @@ take_row:
     jsr expand
     sty asked_len
     ldx row
+    ldy #0
     lda row_topic,x
     cmp #TOPICS
     bcc @fresh                  ; a new subject: he does best with a clear head
 @topicless:
+    ldy turns                   ; the same subject, if there has been one
+    beq :+
+    ldy topic
+    iny
+:
     lda turns
     cmp #MEMORY
     bcs @fresh
@@ -453,6 +461,11 @@ take_row:
     lda #1
 @set:
     sta fresh
+    cpy known + CARDS
+    beq :+
+    sty known + CARDS
+    jsr listen
+:
     lda asked_len
     sta limit
     ; fall through

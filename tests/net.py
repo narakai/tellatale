@@ -45,6 +45,7 @@ def tape(man, seed):
     story, out = "".join(map(rng.choice, man.deals)), [0xFD]
     for q in rng.sample(ASKED, 3):
         out += [0xFC] + [man.cards.index(c) for c in story + rng.choice("123")]
+        out += [rng.randrange(len(man.cards) - 14)]           # the subject, or 0 for none
         out += [man.index[c] for c in q + "\n"] + [0xFE]
     return out + [0xFF]
 
@@ -77,7 +78,8 @@ def run(man, seed):
         if x == 0xFD:
             man.reset()
         elif x == 0xFC:
-            man.listen("".join(man.cards[next(script)] for _ in range(5)))
+            cards = [next(script) for _ in range(6)]
+            man.listen("".join(man.cards[c] for c in cards[:5]) + ("" if not cards[5] else man.cards[14 + cards[5]]))
             expect("KNOWG", [v + 127 for v in man.gate_c])
             expect("KNOWC", [v + 127 for v in man.cand_c])
         elif x < 0xFC:

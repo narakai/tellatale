@@ -12,7 +12,8 @@ or more, because shared values are built from each other too.
 This script decides what is shared, what lives in zero page, and the order of the
 additions. What happens around the additions is macros in src/net.inc. Banks are filled in
 turn: units (every letter), settle (commit the state, work out what is shared), the gist
-(once a question), the scores, the story cards.
+(once a question), the scores, the story cards, the subjects,
+and the habits (what tends to follow the last two letters).
 """
 import random
 import sys
@@ -21,6 +22,7 @@ from pathlib import Path
 
 BANKS, BANK = 31, 0x4000
 FULL = 252                      # a chunk: 42 states of at most 6
+HABITS = 14                     # letters whose habits fit a bank: 34 rows of 34 bytes each
 PER_PAGE = 7                    # embedding tables of 34 bytes that fit a page: no page crossings
 UNIT, STEP = 80, 12             # bytes allowed for the macros of a sum, and of each chunk
 ZP = [*range(0x00, 0xE0), *range(0xEB, 0xEF)]
@@ -281,14 +283,21 @@ def compile_net(man):
     start = len(banks.code)
     banks.open()
     for s, row in enumerate(rows[2]):
-        code, size, _ = total(*pick(row), 0x8000 + man.out_b[s])
+        code, size, _ = total(*pick(row), 0x8000 + man.out_b[s] - 127, story=f"NEW+{s}")
         banks.add(["DICE"] + code + [f"SCORE {s}"], size + 40)
     parts["PICK"] = start, len(banks.code)
     assert parts["PICK"][1] - start == 1
 
-    parts["CARDS"] = len(banks.code), len(banks.code) + 1       # a page of gates, a page of candidates each
-    banks.open()
-    banks.code[-1] = [f".byte {','.join(str(v + 127) for v in row)}\n.res 32" for pair in zip(man.gate_s, man.cand_s) for row in pair]
+    cards = list(zip(man.gate_s, man.cand_s))
+    deal = sum(map(len, man.deals)) + 3                         # then come the subjects, "none" first
+    for name, group in (("CARDS", cards[:deal]), ("SUBJECTS", [([0] * man.hidden,) * 2] + cards[deal:])):
+        parts[name] = len(banks.code), len(banks.code) + 1      # a page of gates, a page of candidates each
+        banks.open()
+        banks.code[-1] = [f".byte {','.join(str(v + 127) for v in row)}\n.res 32" for pair in group for row in pair]
+    parts["HABITS"] = len(banks.code), len(banks.code) + -(-len(man.pair) // HABITS)
+    for at in range(0, len(man.pair), HABITS):
+        banks.open()
+        banks.code[-1] = [f".byte {','.join(str(v + 127) for v in row)}" for rows in man.pair[at:at + HABITS] for row in rows]
     assert len(banks.code) <= BANKS
     return banks, parts, place(values, uses), sum(len(p) + len(m) for r in rows for p, m in r)
 

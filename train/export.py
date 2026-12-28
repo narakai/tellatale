@@ -69,11 +69,12 @@ def main():
         "gate_b": gist[:n],
         "cand_b": gist[n:],
         "out_b": [b + s for b, s in zip(ints(model.out_b), shift(model.out_w))],
+        "pair": [ints(rows) for rows in model.pair],
     }
-    path = ROOT / "model/oldman.json"
+    path = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT / "model/oldman.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text("{\n" + ",\n".join(f'"{k}": {json.dumps(v)}' for k, v in data.items()) + "\n}\n")
-    print(f"{path.relative_to(ROOT)}: {path.stat().st_size // 1024} KB, thresholds {data['gate_thresholds']} {data['thresholds']}")
+    print(f"{path}: {path.stat().st_size // 1024} KB, thresholds {data['gate_thresholds']} {data['thresholds']}")
 
 
 if __name__ == "__main__":

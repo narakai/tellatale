@@ -14,7 +14,7 @@ let speaking = false, menus = 0, replies = 0, fed = 0, letters = 0, cycles = 0, 
 nes.watch.set(at.menu, () => menus++)
 nes.watch.set(at.remember, () => replies++)
 nes.watch.set(at.think, () => {
-  console.log('ASK', nes.ram[at.fresh], hex(at.story, 4), hex(at.stage, 1), hex(at.asked, byte('asked_len')) + '00', hex(0x200, 224))
+  console.log('ASK', nes.ram[at.fresh], hex(at.story, 4), hex(at.stage, 1), hex(at.known + 5, 1), hex(at.asked, byte('asked_len')) + '00', hex(0x200, 224))
   speaking = false
 })
 nes.watch.set(at.pick, () => {

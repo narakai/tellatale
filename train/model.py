@@ -74,6 +74,7 @@ class OldMan(nn.Module):
         self.state_e = nn.Parameter(torch.randn(symbols, 2 * hidden) * 0.5)
         self.story_e = nn.Parameter(torch.randn(cards, 2 * hidden) * 0.25)
         self.out_b = nn.Parameter(torch.zeros(symbols))
+        self.pair = nn.Parameter(torch.zeros(symbols, symbols, symbols))      # what tends to follow two letters
         self.out_s = nn.Parameter(torch.tensor(-1.5))       # log scale: score -> logit
 
     def ternary_weights(self):
@@ -91,8 +92,8 @@ class OldMan(nn.Module):
         table, n = self.integer(self.state_e)[xs], 2 * self.hidden
         if carry is None:
             zero = torch.zeros(xs.shape[1], self.hidden, device=xs.device)
-            carry = zero, torch.cat((zero, zero), 1), zero[:, :1]
-        h, gist, said = carry
+            carry = zero, torch.cat((zero, zero), 1), zero[:, :1], xs[0] * 0
+        h, gist, said, last = carry
         known = (story @ self.integer(self.story_e)).clamp(-127, 127)
         hs = []
         for e, k, t, s0 in zip(table.unbind(0), keep.unbind(0), talk.unbind(0), known.unbind(0)):
@@ -104,7 +105,9 @@ class OldMan(nn.Module):
             said = t
             hs.append(h)
         scores = torch.stack(hs) @ self.out_w + self.integer(self.out_b)
-        return scores * self.out_s.exp(), (h, gist, said)
+        before = torch.cat((last[None], xs[:-1])) * (keep[..., 0] > 0)
+        scores = scores + self.integer(self.pair)[before, xs]
+        return scores * self.out_s.exp(), (h, gist, said, xs[-1])
 
     def ternary_count(self):
         ws = self.ternary_weights()

@@ -20,8 +20,9 @@ THE STAGE
   1  the door is locked     2  the key is found     3  the door is open
 
 The deal and the stage, for example "BEHK1", are not told to him in letters: they are an
-input of their own that is there at every letter, so he cannot forget them. The network
-also keeps its state between exchanges, so "why?" can refer to what he just said.
+input of their own that is there at every letter, so he cannot forget them. So is the
+subject of the exchange before, one small letter more ("BEHK1k"), or none in a fresh talk.
+The network also keeps its state between exchanges.
 Text is lower case except the word I; the ROM capitalises sentences, which saves 26 symbols.
 
     python3 train/corpus.py        print samples and statistics
@@ -33,7 +34,6 @@ import textwrap
 
 SYMBOLS = "\n abcdefghijklmnopqrstuvwxyzI.,?!'"     # what he can say
 DEALS = ("ABC", "DEF", "GHJ", "KLM")
-CARDS_IN = "".join(DEALS) + "123"                   # what he always knows: the deal, the stage
 COLS, ROWS = 24, 4                                  # the dialogue box
 STORIES = ["".join(s) for s in itertools.product(*DEALS)]
 
@@ -440,6 +440,8 @@ def parse():
 
 
 TOPICS, STAGES = parse()
+MARKS = dict(zip(TOPICS, "abcdefghijklmnopqrstuvwxyz+-*", strict=True))
+CARDS_IN = "".join(DEALS) + "123" + "".join(MARKS.values())     # what he always knows: deal, stage, subject
 CARDS_OF = {s: {k: v for c in s for k, v in CARDS[c].items()} for s in STORIES}
 
 
@@ -467,6 +469,19 @@ def presets(topic, story):
     """Ready-made questions for the menu: every form that fits beside a cursor."""
     asks = OTHER["odd"] if topic == "unknown" else [deal(q, story) for q in TOPICS[topic]["ask"]]
     return [q for q in asks if len(q) <= COLS - 2]
+
+
+def subject(before, question, story):
+    """What the ROM takes the talk to be about after this question: a ready-made one, with or
+    without its question mark, or "why?" and the like, which change nothing."""
+    q = question.rstrip("?").lower()
+    if q in FOLLOW:
+        return before
+    return next((t for t in TOPICS if q in ASKS[story][t]), "unknown")
+
+
+FOLLOW = {q.rstrip("?").lower() for q in WHY + MORE}
+ASKS = {s: {t: {q.rstrip("?").lower() for q in presets(t, s)} for t in TOPICS} for s in STORIES}
 
 
 def typo(rng, q):
@@ -499,14 +514,20 @@ def question(rng, topic, kind, code):
 
 def conversation(rng):
     """[(topic, kind, code, question, reply)], one to four exchanges that follow each other."""
-    topic, kind, out = rng.choice(list(TOPICS)), "say", []
+    before, topic, kind, out = None, rng.choice(list(TOPICS)), "say", []
+    if rng.random() < 0.15:             # after a long talk the ROM clears his head, but not the subject
+        before, kind = topic, rng.choice(("why", "more", "say"))
+        if kind == "say":
+            topic = rng.choice(list(TOPICS))
     code = rng.choice(STORIES) + rng.choice("11223")
     while True:
-        out.append((topic, kind, code, question(rng, topic, kind, code), reply(rng, topic, kind, code)))
+        q = question(rng, topic, kind, code)
+        out.append((topic, kind, code + MARKS.get(before, ""), q, reply(rng, topic, kind, code)))
+        before = subject(before, q, code[:4])
         code = after(topic, kind, code)
         if len(out) == 4 or rng.random() < 0.25:
             return out
-        kind = rng.choice(("why", "more", "say", "say"))
+        kind = rng.choice(("why", "more", "say"))
         if kind == "say":
             topic = rng.choice(TOPICS[topic]["next"] if rng.random() < 0.6 else list(TOPICS))
 

@@ -13,8 +13,8 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from corpus import (CARDS_IN, CLOSE, MORE, OPEN, STORIES, SYMBOLS, TOPICS, WHY, after, conversation,  # noqa: E402
-                    deal, every_line, fits, lines_for, presets, typo)
+from corpus import (CLOSE, MARKS, MORE, OPEN, STORIES, SYMBOLS, TOPICS, WHY, after, conversation,  # noqa: E402
+                    deal, every_line, fits, lines_for, presets, subject, typo)
 from oldman import MAX_REPLY, OldMan as Reference  # noqa: E402
 
 AT = {c: i for i, c in enumerate(SYMBOLS)}
@@ -33,6 +33,7 @@ class Batch:
         table = lambda v: torch.tensor(v, dtype=torch.float32)
         self.ge, self.ce, self.ob = table(ref.gate_e), table(ref.cand_e), table(ref.out_b)
         self.gr, self.cr, self.gb, self.cb = map(table, (ref.gate_r, ref.cand_r, ref.gate_b, ref.cand_b))
+        self.pair = table(ref.pair)
         self.gt, self.th = table(ref.gate_thresholds), table(ref.thresholds)
         self.blend = table(ref.blend)
         self.gs, self.cs = table(ref.gate_s), table(ref.cand_s)
@@ -40,11 +41,14 @@ class Batch:
         self.keep, self.on, self.steps, self.low, self.high = 0.0, 0.0, 0, 0, 0
 
     def listen(self, codes):
-        known = torch.tensor([[float(c in code) for c in CARDS_IN] for code in codes])
+        known = torch.tensor([[float(c in code) for c in self.ref.cards] for code in codes])
         return (known @ self.gs).clamp(-127, 127), (known @ self.cs).clamp(-127, 127)
 
     def think(self, h, story):
         return tuple((s + h @ w + b).clamp(-127, 127) for s, w, b in zip(story, (self.gg, self.cg), (self.gb, self.cb)))
+
+    def scores(self, h, last, now):
+        return h @ self.ow + self.ob + self.pair[last, now]
 
     def fresh(self, n):
         return torch.full((n, self.ref.hidden), float(self.ref.start))
@@ -69,10 +73,12 @@ class Batch:
             h = torch.where((t < ends).unsqueeze(1), self.feed(h, ids[:, t], story), h)
         gist = self.think(h, story)
         out, live = [""] * n, torch.ones(n, dtype=torch.bool)
+        last, now = ids[torch.arange(n), ends - 2], torch.zeros(n, dtype=torch.long)
         for _ in range(MAX_REPLY):
-            s = h @ self.ow + self.ob
+            s = self.scores(h, last, now)
             x = (s + self.noise[torch.randint(256, s.shape, generator=gen)]).argmax(1)
             h = torch.where(live.unsqueeze(1), self.feed(h, x, gist), h)
+            last, now = now, x
             live &= x != 0
             for i in live.nonzero().flatten().tolist():
                 out[i] += SYMBOLS[x[i]]
@@ -95,17 +101,17 @@ def check(ref, batch, name):
             for part, mine in ((q + "\n", 0), (r + "\n", 1)):
                 gist = batch.think(h, gist) if mine else batch.listen([code])
                 ref.think() if mine else ref.listen(code)
-                known += [[[float(c in code) for c in CARDS_IN]]] * len(part)
+                known += [[[float(c in code) for c in ref.cards]]] * len(part)
                 text, his = text + part, his + [mine] * len(part)
                 for c in part:
                     ref.feed(c)
                     h = batch.feed(h, torch.tensor([AT[c]]), gist)
                     assert h[0].int().tolist() == ref.h, "batch differs from reference"
-        assert (h @ batch.ow + batch.ob)[0].int().tolist() == ref.scores()
+        assert batch.scores(h, [ref.last], [ref.now])[0].int().tolist() == ref.scores()
         if net:
             with torch.no_grad():
                 ids = torch.tensor([[AT[c]] for c in text])
-                logits, (last, _, _) = net(ids, torch.ones(len(ids), 1, 1), torch.tensor(his).float().view(-1, 1, 1), torch.tensor(known))
+                logits, (last, *_) = net(ids, torch.ones(len(ids), 1, 1), torch.tensor(his).float().view(-1, 1, 1), torch.tensor(known))
             assert (last[0] + ref.start).int().tolist() == ref.h, "export differs from training"
             assert (logits[-1, 0] / net.out_s.exp()).round().int().tolist() == ref.scores()
     print("reference   matches the batched model" + (f" and the trained network '{name}'" if name else "") +
@@ -144,9 +150,11 @@ class Judge:
 def judge(batch, talks, seed=0):
     """talks: lists of (topic, kind, code, question), all the same length. Scores every turn."""
     gen, rate = torch.Generator().manual_seed(seed), Judge()
-    h, turns, answers = batch.fresh(len(talks)), [], []
+    h, turns, answers, about = batch.fresh(len(talks)), [], [], [None] * len(talks)
     for i in range(len(talks[0])):
-        said, h = batch.answer(h, [t[i][2] for t in talks], [t[i][3] + "\n" for t in talks], gen)
+        codes = [t[i][2] + MARKS.get(b, "") for t, b in zip(talks, about)]
+        about = [subject(b, t[i][3], t[i][2][:4]) for t, b in zip(talks, about)]
+        said, h = batch.answer(h, codes, [t[i][3] + "\n" for t in talks], gen)
         turns.append([rate(*t[i][:3], a) for t, a in zip(talks, said)])
         answers.append(said)
     return turns, answers

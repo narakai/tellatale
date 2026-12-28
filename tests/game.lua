@@ -46,7 +46,7 @@ at(@menu@, function() menus = menus + 1 end)
 at(@reply@, function() asked = now() end)
 at(@remember@, function() replies = replies + 1 end)
 at(@think@, function()
-  print(string.format("ASK %d %s %02x %s %s", byte(@fresh@), hex(@story@, 4), byte(@stage@),
+  print(string.format("ASK %d %s %02x %02x %s %s", byte(@fresh@), hex(@story@, 4), byte(@stage@), byte(@known@ + 5),
         hex(@asked@, byte(@asked_len@)) .. "00", hex(0x200, 224)))
   speaking = false
 end)

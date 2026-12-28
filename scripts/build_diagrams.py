@@ -29,7 +29,7 @@ TEXT = {
 "en": dict(
     overview="From a story to a cartridge",
     steps=[("Story", "81 stories,", "endless talks"), ("Training", "208,320 weights:", "−1, 0 or 1"), ("Compiler", "a weight becomes", "an instruction"),
-           ("Cartridge", "{banks} banks of", "16 KB: all code"), ("NES", "a letter every", "{sec} seconds")],
+           ("Cartridge", "{banks} banks of", "16 KB, mostly code"), ("NES", "a letter every", "{sec} seconds")],
     letter="What happens for every letter",
     heard="the last letter", story="the story", gist="the gist", state="224 values, 0–6",
     keep=("How much to keep?", "0, ⅓, ⅔ or all"), new=("What is new?", "a value, 0–6"), blend=("Mix", "one table lookup"),
@@ -41,7 +41,7 @@ TEXT = {
 "zh-CN": dict(
     overview="从故事到卡带",
     steps=[("故事", "81 种故事", "无限的对话"), ("训练", "208,320 个权重", "只有 −1、0、1"), ("编译", "一个权重", "变成一条指令"),
-           ("卡带", "{banks} 个 16 KB bank", "全是代码"), ("NES", "每 {sec} 秒", "一个字母")],
+           ("卡带", "{banks} 个 16 KB bank", "几乎全是代码"), ("NES", "每 {sec} 秒", "一个字母")],
     letter="每个字母都要走一遍",
     heard="上一个字母", story="故事", gist="主旨", state="224 个值，0–6",
     keep=("旧值留多少？", "0、⅓、⅔ 或全部"), new=("新值是什么？", "0–6"), blend=("混合", "查一次表"),
@@ -53,7 +53,7 @@ TEXT = {
 "zh-TW": dict(
     overview="從故事到卡匣",
     steps=[("故事", "81 種故事", "無限的對話"), ("訓練", "208,320 個權重", "只有 −1、0、1"), ("編譯", "一個權重", "變成一道指令"),
-           ("卡匣", "{banks} 個 16 KB bank", "全是程式碼"), ("NES", "每 {sec} 秒", "一個字母")],
+           ("卡匣", "{banks} 個 16 KB bank", "幾乎全是程式碼"), ("NES", "每 {sec} 秒", "一個字母")],
     letter="每個字母都要走一遍",
     heard="上一個字母", story="故事", gist="主旨", state="224 個值，0–6",
     keep=("舊值留多少？", "0、⅓、⅔ 或全部"), new=("新值是什麼？", "0–6"), blend=("混合", "查一次表"),
@@ -65,7 +65,7 @@ TEXT = {
 "ja": dict(
     overview="物語がカセットになるまで",
     steps=[("物語", "81通りの話と", "無数の会話"), ("学習", "208,320個の重み", "−1・0・1だけ"), ("コンパイル", "重みひとつが", "命令ひとつに"),
-           ("カセット", "16 KB × {banks}バンク", "すべてコード"), ("ファミコン", "{sec}秒ごとに", "一文字")],
+           ("カセット", "16 KB × {banks}バンク", "ほとんどがコード"), ("ファミコン", "{sec}秒ごとに", "一文字")],
     letter="一文字ごとに起きること",
     heard="直前の文字", story="物語", gist="要旨", state="224個の値、0–6",
     keep=("どれだけ残す？", "0・⅓・⅔・全部"), new=("新しい値は？", "0–6"), blend=("混ぜる", "表を一度引く"),
@@ -77,7 +77,7 @@ TEXT = {
 "ko": dict(
     overview="이야기가 카트리지가 되기까지",
     steps=[("이야기", "81가지 이야기,", "끝없는 대화"), ("학습", "가중치 208,320개", "−1, 0, 1뿐"), ("컴파일", "가중치 하나가", "명령어 하나로"),
-           ("카트리지", "16 KB 뱅크 {banks}개", "모두 코드"), ("NES", "{sec}초마다", "한 글자")],
+           ("카트리지", "16 KB 뱅크 {banks}개", "거의 모두 코드"), ("NES", "{sec}초마다", "한 글자")],
     letter="글자 하나마다 일어나는 일",
     heard="직전 글자", story="이야기", gist="요지", state="값 224개, 0–6",
     keep=("얼마나 남길까?", "0, ⅓, ⅔, 전부"), new=("새 값은?", "0–6"), blend=("섞기", "표를 한 번 조회"),

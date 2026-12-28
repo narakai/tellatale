@@ -39,23 +39,23 @@ second or two.
 
 A language model small enough to be *compiled into the game*. No table holds its
 208,320 weights and no loop reads them: every nonzero one is an instruction, and running
-the program is the inference. Only the vectors of the letters and the story are looked up.
+the program is the inference. Only the letters, the story and the spelling habits are looked up.
 
 ![From a story to a cartridge](docs/overview.en.svg)
 
 | | |
 |---|---:|
 | ternary weights | 208,320 |
-| nonzero | 99,590 |
-| 6502 additions they compile to | **59,623** |
+| nonzero | 107,827 |
+| 6502 additions they compile to | **63,804** |
 | state | 224 values of 0-6 |
 | alphabet | 34 symbols |
-| code and tables of the network | 23 banks of 16 KB |
+| code and tables of the network | 28 banks of 16 KB |
 | RAM | the console's own 2 KB, no more |
-| one letter through the network | **139,772 cycles** |
-| choosing the next letter | 11,606 cycles |
+| one letter through the network | **139,638 cycles** |
+| choosing the next letter | 12,808 cycles |
 | both together | **0.085 s** at 1.79 MHz |
-| ROM against the reference | 1,088 letters: every state, gist and choice equal |
+| ROM against the reference | 1,476 letters: every state, gist and choice equal |
 
 Cycles were measured in Mesen 2, with interrupts off. It has not run
 on a real console yet.
@@ -85,8 +85,12 @@ into a value of 0-6 takes a few comparisons or a lookup.
   card is a vector. Their sum is there at every letter.
 - **The gist.** When a question ends, the state goes through one more ternary matrix, once.
   The result is added at every letter of the reply and keeps him on the subject.
+- **The subject.** One more vector, looked up once before he listens: what the last question was
+  about. "Why?" means nothing without it.
 
-The state also carries over between questions, so "why?" can refer to what he just said.
+The state also carries over between questions, but 224 small numbers forget: version 1.0 had
+nothing else to go by, and by the end of his own answer he often no longer knew what it was
+about.
 
 ### The weights are the program
 
@@ -122,6 +126,12 @@ The same model at every step, over the same 429 letters:
 | 788 shared values, each built from the one still in A | 140,560 | -1.8% |
 | carry handed from one unit to the next | 140,129 | -0.3% |
 
+### Spelling by habit
+
+Which letters tend to follow the last two needs no thinking, so it is a table: 34 x 34 rows of 34
+small numbers, 39 KB of ROM. Before he chooses a letter, one row is added to the scores. It costs
+about 1,000 cycles, and leaves the network free for what he means instead of how it is spelled.
+
 ### Rolling the dice without a softmax
 
 Always taking the likeliest letter makes him repeat himself. Sampling properly would need
@@ -146,13 +156,13 @@ at once, and 0.3 after one he had time to hear.
 | `$100-$11F` | text queue |
 | `$120-$1CF` | shared values |
 | `$1D0-$1FF` | stack (18 bytes used) |
-| `$200-$2DF` | next state |
+| `$200-$2DF` | next state; while he chooses, a row of habits |
 | `$300-$3DF`, `$400-$4DF` | story and gist |
 | `$500-$56F` | the state after his last reply, two values a byte |
 | `$600-$68F` | conversation |
 | the rest | shared values |
 
-PRG: banks 0-22 are the network, the others up to 30 are free (noise), bank 31
+PRG: banks 0-27 are the network, the others up to 30 are free (noise), bank 31
 (`$C000`) holds the rest.
 
 ### Training
@@ -162,18 +172,19 @@ deals endless conversations from it. Training starts smooth and hardens in two m
 the state is rounded, then the weights are pinned to -1, 0 or 1 a few at a time while the
 others keep learning around them. It ends on exactly the integers the 6502 sees.
 
-Both versions sat the same exam: 1,566 questions from the menu, across all topics and stages,
-with stories drawn at random, graded by a script. An answer is right if it is one of the lines he should know for
-this story, or a new line very close to one.
+Both versions sat the same four papers, about 6,200 questions of each kind across all topics and stages,
+with stories drawn at random, graded by a script. An answer is right if it is one of the lines he should
+know for this story, or a new line very close to one.
 
-| | version 1 | **version 2** |
+| | version 1.0 | **version 1.1** |
 |---|---:|---:|
-| the story | five letters before each question | **an input at every letter** |
-| menu question, right answer | 70.4% | **75.9%** |
-| the same with a typo | 56.0% | **57.7%** |
-| the question after that | 65.0% | **75.0%** |
-| tells the wrong story | 8.6% | **3.7%** |
-| "why?" or "tell me more" | 35.1% | 28.5% |
+| menu question, right answer | 75.0% | **86.7%** |
+| the same with a typo | 57.5% | **70.8%** |
+| the question after that | 74.1% | **81.9%** |
+| "why?" or "tell me more" | 28.5% | **83.7%** |
+| tells the wrong story | 3.8% | **3.1%** |
+| menu answers without a made-up word | 87.5% | **95.5%** |
+| follow-ups without a made-up word | 71.2% | **94.8%** |
 
 What did not help:
 
@@ -184,8 +195,11 @@ What did not help:
   they were not rounded), or pulling all weights towards whole numbers. Both made it worse.
 - **Mending.** Free a fifth of the weights at random, train, pin them again, keep the result
   only if it is better. 27 rounds took it from 0.1596 to 0.1565 bits a letter, but over 6,264 menu
-  questions the answers got no better: 75.7% right against 75.8% before. The cartridge has the
-  mended one.
+  questions the answers got no better: 75.7% right against 75.8% before. Version 1.0 has the mended
+  one; version 1.1 did without.
+- **Gates that tune themselves** (a slope of its own for each unit), and **practice in recovering**
+  (training with 3% of his letters misheard). After eight minutes the first was at 0.195 bits a
+  letter against 0.153 without it, and both together at 0.225.
 
 ### How we know it is right
 
@@ -197,9 +211,10 @@ and expects him to notice.
 
 ### What he cannot do
 
-- About one menu question in four gets a wrong or muddled answer, and now and then he
-  makes up a word.
-- Asked "why?" or "tell me more", he gets about three in ten right.
+- He gets 13% of menu questions and 16% of follow-ups wrong or muddled, and now and then
+  he makes up a word.
+- He mixes up who has the key. When he mentions his friend, it is the wrong one in 13% of menu
+  answers and about a quarter of follow-ups (version 1.0: 24% and about 40%).
 - He speaks English only, and knows nothing outside his dungeon.
 - [elya-nes](https://github.com/Scottcjn/elya-nes) put a language model on the NES before us:
   a transformer that writes little stories. This is a different kind of network with a
@@ -212,8 +227,7 @@ and expects him to notice.
 
 Retraining needs PyTorch in `.venv` (Python 3.11):
 
-    .venv/bin/python train/train.py --name main --minutes 35
-    .venv/bin/python train/mend.py main --minutes 45 --steps 1500 --lr 0.01
+    .venv/bin/python train/train.py --name main --minutes 60
     .venv/bin/python train/export.py main              # writes model/oldman.json
     .venv/bin/python train/evaluate.py main            # parity checks and quality
 

@@ -6,7 +6,7 @@
 .export banks, tape, finished
 .exportzp pressed
 
-TELL   = $FC                    ; five card numbers follow
+TELL   = $FC                    ; five card numbers and the subject follow
 FORGET = $FD
 REPLY  = $FE                    ; think, then speak until a newline
 FINISH = $FF
@@ -60,7 +60,7 @@ story:
 :   jsr read
     sta known,x
     inx
-    cpx #CARDS
+    cpx #CARDS + 1
     bne :-
     jsr listen
     jsr settle
