@@ -1,0 +1,246 @@
+# nes-oldman
+
+English | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
+
+A tiny language model on the NES, playing an old man who has guarded a dungeon for three
+hundred years. His memory is terrible. He is sure he knows everything.
+
+<p>
+  <img src="docs/menu.png" width="32%" alt="The menu of questions">
+  <img src="docs/first.png" width="32%" alt="He answers">
+  <img src="docs/open.png" width="32%" alt="The door is open">
+</p>
+
+## Build
+
+Needs `cc65`, Python 3 (standard library only), and Mesen 2 in `tools/mesen/`.
+
+    make          # build/oldman.nes
+    make run      # open in Mesen (source-level debugging via build/oldman.dbg)
+    make test     # headless Mesen: plays a whole game, checks every reply and the timing
+    make test-net # only the network: equal to the reference, and how fast
+
+## Play
+
+Pick a question and press A. Left and right deal other questions; the last line opens a
+keyboard for your own (A types, B deletes, Start asks, Select goes back). Hold A to make
+him talk faster. Press Select on the very first page and he counts his stones: a checksum
+of the whole cartridge.
+
+He listens while you choose: the question under the cursor is already going through the
+network. Take your time and he answers at once; hurry him and he shuts his eyes for a
+second or two.
+
+## How it works
+
+A language model small enough to be *compiled into the game*. No table holds its
+208,320 weights and no loop reads them: every nonzero one is an instruction, and running
+the program is the inference. Only the vectors of the letters and the story are looked up.
+
+![From a story to a cartridge](docs/overview.en.svg)
+
+| | |
+|---|---:|
+| ternary weights | 208,320 |
+| nonzero | 99,590 |
+| 6502 additions they compile to | **59,623** |
+| state | 224 values of 0-6 |
+| alphabet | 34 symbols |
+| code and tables of the network | 23 banks of 16 KB |
+| RAM | the console's own 2 KB, no more |
+| one letter through the network | **139,772 cycles** |
+| choosing the next letter | 11,606 cycles |
+| both together | **0.085 s** at 1.79 MHz |
+| ROM against the reference | 1,088 letters: every state, gist and choice equal |
+
+Cycles were measured in Mesen 2, with interrupts off. It has not run
+on a real console yet.
+
+### A recurrent network, because there are 2 KB of RAM
+
+A transformer looks back at everything said so far, so it has to keep it. This network
+keeps 224 small numbers, whatever the length of the talk. For every letter, each of the
+224 units works out two sums:
+
+```
+g = gate_w · h + gate_e[letter] + gate_c      how much of the old value to keep: 0, 1/3, 2/3, all
+c = cand_w · h + cand_e[letter] + cand_c      the new value, 0-6
+h = blend[keep][old][new]                     one lookup in a 256-byte table
+```
+
+![What happens for every letter](docs/letter.en.svg)
+
+The weights in `gate_w` and `cand_w` are -1, 0 or 1. A product is then an addition, a
+subtraction or nothing, and a 6502, which cannot multiply, does not have to. Turning a sum
+into a value of 0-6 takes a few comparisons or a lookup.
+
+`gate_c` and `cand_c` hold what he must not forget, and cost two additions per unit:
+
+- **The story.** Each game deals four cards (what the king went out for, who was given the
+  key, where it really is, what is behind the door: 81 stories) and has three stages. Each
+  card is a vector. Their sum is there at every letter.
+- **The gist.** When a question ends, the state goes through one more ternary matrix, once.
+  The result is added at every letter of the reply and keeps him on the subject.
+
+The state also carries over between questions, so "why?" can refer to what he just said.
+
+### The weights are the program
+
+![The weights are the program](docs/program.en.svg)
+
+```asm
+    adc $4F         ; a weight of +1: 2 bytes, 3 cycles
+    adc $A2         ; another one
+                    ; a weight of 0: nothing at all
+```
+
+A value is at most 6, so 42 of them stay below 256: within such a chunk nothing can
+carry, and `adc` follows `adc` with no `clc` and no high byte. What has to be subtracted is
+added up first, flipped once with `eor #$FF`, and the rest is added on top.
+
+`scripts/compile_net.py` writes this code, `src/net.inc` holds the macros around it.
+
+### Work out once what many units want
+
+![Work out once what many units want](docs/share.en.svg)
+
+Many units add the same two values together. The compiler looks for the pair that is
+wanted most, gives the sum (or difference) a byte of its own, and starts again; shared
+values are built from each other, so one instruction can do the work of four weights. It
+stops at 788, when the RAM is full. The most used ones live in zero page.
+
+The same model at every step, over the same 429 letters:
+
+| | cycles a letter | |
+|---|---:|---:|
+| every weight an instruction | 195,871 | |
+| 656 shared values, subtractions first | 143,087 | -27% |
+| 788 shared values, each built from the one still in A | 140,560 | -1.8% |
+| carry handed from one unit to the next | 140,129 | -0.3% |
+
+### Rolling the dice without a softmax
+
+Always taking the likeliest letter makes him repeat himself. Sampling properly would need
+exponentials and a division. Adding Gumbel noise to every score and taking the largest
+does the same job, up to the rounding of the noise: the ROM needs a table of 256 bytes and
+a random number generator of 38 cycles. The noise is scaled for a temperature of 0.35.
+
+### He listens while you choose
+
+The question under the cursor already goes through the network, letter by letter. The next
+state is built beside the old one, so a letter can be dropped halfway at no cost when the
+cursor moves on. In the test game he starts to speak 1.7 seconds after a question asked
+at once, and 0.3 after one he had time to hear.
+
+### Two kilobytes
+
+| Range | Use |
+|---|---|
+| `$00-$DF`, `$EB-$EE` | the state and the most used shared values |
+| `$E0-$EA` | network |
+| `$F0-$FF` | UI |
+| `$100-$11F` | text queue |
+| `$120-$1CF` | shared values |
+| `$1D0-$1FF` | stack (18 bytes used) |
+| `$200-$2DF` | next state |
+| `$300-$3DF`, `$400-$4DF` | story and gist |
+| `$500-$56F` | the state after his last reply, two values a byte |
+| `$600-$68F` | conversation |
+| the rest | shared values |
+
+PRG: banks 0-22 are the network, the others up to 30 are free (noise), bank 31
+(`$C000`) holds the rest.
+
+### Training
+
+On a Mac, in PyTorch. `train/corpus.py` holds the skeleton of the story and every line, and
+deals endless conversations from it. Training starts smooth and hardens in two moves: first
+the state is rounded, then the weights are pinned to -1, 0 or 1 a few at a time while the
+others keep learning around them. It ends on exactly the integers the 6502 sees.
+
+Both versions sat the same exam: 1,566 questions from the menu, across all topics and stages,
+with stories drawn at random, graded by a script. An answer is right if it is one of the lines he should know for
+this story, or a new line very close to one.
+
+| | version 1 | **version 2** |
+|---|---:|---:|
+| the story | five letters before each question | **an input at every letter** |
+| menu question, right answer | 70.4% | **75.9%** |
+| the same with a typo | 56.0% | **57.7%** |
+| the question after that | 65.0% | **75.0%** |
+| tells the wrong story | 8.6% | **3.7%** |
+| "why?" or "tell me more" | 35.1% | 28.5% |
+
+What did not help:
+
+- **A teacher.** A network four times the size, its weights not rounded, got
+  to 0.073 bits a letter. Learning from its probabilities instead of the letters: 0.278 after five minutes, against 0.241 without
+  (the teacher also slows training: 2,653 steps against 3,800).
+- **Polishing afterwards with straight-through gradients** (round the weights, but learn as if
+  they were not rounded), or pulling all weights towards whole numbers. Both made it worse.
+- **Mending.** Free a fifth of the weights at random, train, pin them again, keep the result
+  only if it is better. 27 rounds took it from 0.1596 to 0.1565 bits a letter, but over 6,264 menu
+  questions the answers got no better: 75.7% right against 75.8% before. The cartridge has the
+  mended one.
+
+### How we know it is right
+
+`scripts/oldman.py` is the network in plain Python integers, and the specification. `make
+test-net` runs conversations through both and compares all 224 values after every letter.
+`make test` plays a whole game in Mesen with a scripted player: every reply on the screen has
+to be the reference's, word for word, with the same dice. It also breaks the ROM on purpose
+and expects him to notice.
+
+### What he cannot do
+
+- About one menu question in four gets a wrong or muddled answer, and now and then he
+  makes up a word.
+- Asked "why?" or "tell me more", he gets about three in ten right.
+- He speaks English only, and knows nothing outside his dungeon.
+- [elya-nes](https://github.com/Scottcjn/elya-nes) put a language model on the NES before us:
+  a transformer that writes little stories. This is a different kind of network with a
+  different job.
+
+## Talk to him without a NES, or retrain him
+
+    python3 scripts/oldman.py                          # chat, in plain integers
+    python3 scripts/oldman.py "where is the key?"
+
+Retraining needs PyTorch in `.venv` (Python 3.11):
+
+    .venv/bin/python train/train.py --name main --minutes 35
+    .venv/bin/python train/mend.py main --minutes 45 --steps 1500 --lr 0.01
+    .venv/bin/python train/export.py main              # writes model/oldman.json
+    .venv/bin/python train/evaluate.py main            # parity checks and quality
+
+## Layout
+
+| Path | What |
+|---|---|
+| `src/main.s` | boot, text queue, NMI, his voice |
+| `src/talk.s` | menu, keyboard, replies, the story |
+| `src/brain.s` | runs the network bank by bank |
+| `src/net.inc` | the network's macros and memory: tune here |
+| `src/weights.s` | the checksum |
+| `src/unrom512.cfg` | memory map |
+| `assets/font.txt`, `assets/art.txt` | font and pixel art as editable text |
+| `scripts/build_assets.py` | packs assets, lays out the screen |
+| `scripts/compile_net.py` | compiles the model to 6502 code, with a checksum |
+| `scripts/build_talk.py` | the ready-made questions, from the corpus |
+| `scripts/build_diagrams.py` | draws the pictures on this page |
+| `scripts/oldman.py` | integer reference of the network |
+| `train/corpus.py` | the story and every line he learned from |
+| `model/oldman.json` | the trained model |
+| `train/model.py`, `train/train.py`, `train/mend.py` | the network and its training |
+| `tests/` | headless tests: `net.py` the network, `run.py` a whole game and damaged ROMs |
+
+## Before you change the code
+
+- Print with `putc`, or a whole line with `row_buf`. The NMI draws.
+- The board has bus conflicts: switch banks only through the `banks` table.
+- The NMI does not touch the mapper, so bank switching needs no locking.
+- `stir` the dice only between replies, or the tests cannot replay them.
+
+## License
+
+[MIT](LICENSE): code, story, pictures and model.
