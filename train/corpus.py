@@ -453,10 +453,34 @@ def fits(text):
     return len(textwrap.wrap(text, COLS)) <= ROWS
 
 
+def written(topic, kind, code):
+    """The lines before the cards are filled in. code: the deal and the stage, like 'BEHK1'."""
+    return STAGES[code[4]].get((topic, kind)) or TOPICS[topic][kind]
+
+
 def lines_for(topic, kind, code):
-    """code: the deal and the stage, like 'BEHK1'."""
-    lines = STAGES[code[4]].get((topic, kind)) or TOPICS[topic][kind]
-    return [deal(l, code[:4]) for l in lines]
+    return [deal(l, code[:4]) for l in written(topic, kind, code)]
+
+
+def telling(topic, kind, code, text):
+    """The letters of a reply that tell this deal from another one: the first of "gus" or
+    "bert". There are few of them, and all of the story hangs on them."""
+    out = set()
+    for raw in sorted(written(topic, kind, code), key=len, reverse=True) + CLOSE:
+        at = text.find(deal(raw, code[:4]))
+        if at < 0:
+            continue
+        for part in re.split(r"(\{\w+\})", raw):
+            if part[:1] != "{":
+                at += len(part)
+                continue
+            value = CARDS_OF[code[:4]][part[1:-1]]
+            for card in CARDS.values():
+                other = card.get(part[1:-1], value)
+                if other != value:
+                    out.add(at + next((i for i, (a, b) in enumerate(zip(value, other)) if a != b), min(len(value), len(other))))
+            at += len(value)
+    return out
 
 
 def after(topic, kind, code):
@@ -504,6 +528,8 @@ def reply(rng, topic, kind, code):
 
 def question(rng, topic, kind, code):
     q = deal(rng.choice({"say": TOPICS[topic]["ask"], "why": WHY, "more": MORE}[kind]), code[:4])
+    if (topic, kind) == ("unknown", "say") and rng.random() < 0.5:
+        q = "{odd}"                     # these are on the menu
     q = re.sub(r"\{(\w+)\}", lambda m: rng.choice(OTHER[m[1]]), q)
     if rng.random() < 0.3:              # players skip punctuation
         q = q.rstrip("?")
@@ -512,9 +538,12 @@ def question(rng, topic, kind, code):
     return q
 
 
+PRACTICE = list(TOPICS) + 3 * ["unknown"] + 2 * ["found"] + ["greet", "friend", "key"]      # the hard ones more often
+
+
 def conversation(rng):
     """[(topic, kind, code, question, reply)], one to four exchanges that follow each other."""
-    before, topic, kind, out = None, rng.choice(list(TOPICS)), "say", []
+    before, topic, kind, out = None, rng.choice(PRACTICE), "say", []
     if rng.random() < 0.15:             # after a long talk the ROM clears his head, but not the subject
         before, kind = topic, rng.choice(("why", "more", "say"))
         if kind == "say":

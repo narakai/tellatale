@@ -12,7 +12,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from corpus import CARDS_IN, DEALS, MARKS, SYMBOLS, conversation
+from corpus import CARDS_IN, DEALS, MARKS, SYMBOLS, conversation, telling
 from model import Nails, OldMan
 
 RUNS = Path(__file__).resolve().parent / "runs"
@@ -24,19 +24,20 @@ KNOWN = torch.tensor([[[float(c in code + mark) for c in CARDS_IN] for mark in S
 
 
 def stream(seed):
-    """Endless (input, target, keep-state, is his letter, counts-in-loss, story and
+    """Endless (input, target, keep-state, is his letter, counts-in-loss (2: a telling one), story and
     stage, subject). Only his own letters count."""
     rng = random.Random(seed)
     while True:
         text, his, known = "", [], []
-        for _, _, code, q, r in conversation(rng):
+        for topic, kind, code, q, r in conversation(rng):
             heard = q + "\n"
             known += [(CODE_AT[code[:5]], SUBJECTS.index(code[5:]))] * (len(heard) + len(r) + 1)
             text += heard + r + "\n"
-            his += [0] * len(heard) + [1] * (len(r) + 1)
+            tell = telling(topic, kind, code, r)
+            his += [0] * len(heard) + [2 if i in tell else 1 for i in range(len(r) + 1)]
         ids = [INDEX[c] for c in text]
         for i in range(len(ids) - 1):
-            yield ids[i], ids[i + 1] if his[i + 1] else 0, i > 0, his[i], his[i + 1], *known[i]
+            yield ids[i], ids[i + 1] if his[i + 1] else 0, i > 0, his[i] > 0, his[i + 1], *known[i]
 
 
 ROWS, LENGTH, POOLS = 512, 2048, 24         # 24 pools of a million letters
@@ -68,11 +69,13 @@ def dataset(device, exam=256):
     return blocks, test
 
 
-def loss_on(model, block, h=None):
+def loss_on(model, block, h=None, heed=1):
+    """heed: how much more a telling letter counts."""
     x, y, keep, talk, score, code, mark = block
     story = KNOWN.to(x.device)[code, mark]
     logits, h = model(x, keep, talk, story, h)
     score = score.flatten()
+    score = (score > 0) + (heed - 1) * (score > 1)
     ce = F.cross_entropy(logits.flatten(0, 1), y.flatten(), reduction="none")
     return (ce * score).sum() / score.sum(), h
 
@@ -98,6 +101,8 @@ def main():
     p.add_argument("--device", default="mps")
     p.add_argument("--plan", type=float, nargs=3, default=(0.1, 0.2, 0.9), metavar="T",
                    help="when rounding starts, when nailing starts, when every weight is nailed")
+    p.add_argument("--heed", type=float, default=1, help="how much more the letters count that tell one deal from another")
+    p.add_argument("--story", type=float, default=1, help="learning rate of the story cards and subjects, as a multiple")
     p.add_argument("--floor", type=float, default=0.8, help="learning rate while weights are being nailed, as a share of --lr")
     p.add_argument("--bend", type=float, default=1.5, help="higher: the last weights are nailed more slowly")
     a = p.parse_args()
@@ -106,7 +111,8 @@ def main():
     RUNS.mkdir(exist_ok=True)
 
     model = OldMan(len(SYMBOLS), len(CARDS_IN), a.hidden, a.reach).to(a.device)
-    opt = torch.optim.Adam(model.parameters(), a.lr, betas=(0.9, 0.99))
+    rest = [w for w in model.parameters() if w is not model.story_e]
+    opt = torch.optim.Adam([{"params": rest, "times": 1}, {"params": [model.story_e], "times": a.story}], a.lr, betas=(0.9, 0.99))
     nails = Nails(model.ternary_weights())
     pools, test = dataset(a.device)
     turn, t, h = 0, 0, None
@@ -121,12 +127,12 @@ def main():
         if nailed and step % 20 == 0:
             nails.drive(nailed)
         for g in opt.param_groups:
-            g["lr"] = a.lr * min(1, (step + 1) / 200) * max(0.5 * (1 + math.cos(math.pi * done)),
+            g["lr"] = g["times"] * a.lr * min(1, (step + 1) / 200) * max(0.5 * (1 + math.cos(math.pi * done)),
                                                             0.01 + a.floor * (1 - ramp(a.plan[2], 1)))
         if t + a.time > LENGTH:
             turn, t, h = turn + 1, 0, None
         block = tuple(v[t:t + a.time] for v in pools[turn % POOLS])
-        loss, h = loss_on(model, block, h)
+        loss, h = loss_on(model, block, h, a.heed)
         h, t = tuple(v.detach() for v in h), t + a.time
         opt.zero_grad(set_to_none=True)
         loss.backward()
