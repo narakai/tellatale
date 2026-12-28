@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>The Old Man: a language model on the NES</title>
+<title>tellatale: a language model on the NES</title>
 <meta name="description" content="Talk to an old man who has guarded a dungeon for three hundred years. A tiny language model, running on an NES in your browser.">
-<meta property="og:title" content="The Old Man">
+<meta property="og:title" content="tellatale">
 <meta property="og:description" content="A tiny language model on the NES. Ask him anything.">
-<meta property="og:image" content="https://narakai.github.io/nes-oldman/first.png">
+<meta property="og:image" content="https://narakai.github.io/tellatale/first.png">
 <meta name="theme-color" content="#0c0b12">
 <link rel="icon" href="data:,">
 <style>
@@ -79,7 +79,7 @@ footer option { color: #000 }
 <footer>
   <button id="sound" aria-pressed="true"></button>
   <a href="oldman.nes" download data-t="rom"></a>
-  <a href="https://github.com/narakai/nes-oldman" id="how" data-t="how"></a>
+  <a href="https://github.com/narakai/tellatale" id="how" data-t="how"></a>
   <select id="lang" aria-label="Language"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="ja">日本語</option><option value="ko">한국어</option></select>
 </footer>
 <script type="module">
@@ -111,7 +111,7 @@ function speak() {
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t]
   $('#sound').textContent = loud ? t.on : t.off
   $('#sound').ariaPressed = loud
-  $('#how').href = 'https://github.com/narakai/nes-oldman' + (lang === 'en' ? '#how-it-works' : `/blob/main/README.${lang}.md`)
+  $('#how').href = 'https://github.com/narakai/tellatale' + (lang === 'en' ? '#how-it-works' : `/blob/main/README.${lang}.md`)
   $('#lang').value = lang
 }
 $('#lang').onchange = e => { lang = e.target.value; store.set('lang', lang); speak(); canvas.focus() }

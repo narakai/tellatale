@@ -1,10 +1,10 @@
-# nes-oldman
+# tellatale
 
 [English](README.md) | 简体中文 | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | [한국어](README.ko.md)
 
 一个跑在 NES 上的微型语言模型，扮演一位守了三百年地牢的老头。他记性很差，却坚信自己无所不知。
 
-**[在浏览器里直接玩](https://narakai.github.io/nes-oldman/)**，电脑和手机都行。也可以下载 [ROM](https://github.com/narakai/nes-oldman/releases/latest)，用支持 mapper 30 的模拟器打开。
+**[在浏览器里直接玩](https://narakai.github.io/tellatale/)**，电脑和手机都行。也可以下载 [ROM](https://github.com/narakai/tellatale/releases/latest)，用支持 mapper 30 的模拟器打开。
 
 <p>
   <img src="docs/menu.png" width="32%" alt="问题菜单">

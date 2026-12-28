@@ -1,10 +1,10 @@
-# nes-oldman
+# tellatale
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | [日本語](README.ja.md) | 한국어
 
 NES에서 돌아가는 아주 작은 언어 모델입니다. 삼백 년 동안 던전을 지켜 온 노인을 연기합니다. 기억력은 형편없지만, 자기는 모르는 것이 없다고 굳게 믿습니다.
 
-**[브라우저에서 바로 해 보기](https://narakai.github.io/nes-oldman/)**. 컴퓨터와 휴대폰 모두 됩니다. [ROM](https://github.com/narakai/nes-oldman/releases/latest)을 내려받아 mapper 30을 지원하는 에뮬레이터로 열 수도 있습니다.
+**[브라우저에서 바로 해 보기](https://narakai.github.io/tellatale/)**. 컴퓨터와 휴대폰 모두 됩니다. [ROM](https://github.com/narakai/tellatale/releases/latest)을 내려받아 mapper 30을 지원하는 에뮬레이터로 열 수도 있습니다.
 
 <p>
   <img src="docs/menu.png" width="32%" alt="질문 메뉴">

@@ -1,10 +1,10 @@
-# nes-oldman
+# tellatale
 
 [English](README.md) | [简体中文](README.zh-CN.md) | [繁體中文](README.zh-TW.md) | 日本語 | [한국어](README.ko.md)
 
 ファミコン（NES）で動く小さな言語モデルです。演じるのは、三百年ダンジョンを守ってきた老人。物覚えはひどいのに、自分は何でも知っていると信じています。
 
-**[ブラウザですぐに遊べます](https://narakai.github.io/nes-oldman/)**。パソコンでもスマートフォンでも動きます。[ROM](https://github.com/narakai/nes-oldman/releases/latest) をダウンロードして、mapper 30 に対応したエミュレータで開くこともできます。
+**[ブラウザですぐに遊べます](https://narakai.github.io/tellatale/)**。パソコンでもスマートフォンでも動きます。[ROM](https://github.com/narakai/tellatale/releases/latest) をダウンロードして、mapper 30 に対応したエミュレータで開くこともできます。
 
 <p>
   <img src="docs/menu.png" width="32%" alt="質問のメニュー">
