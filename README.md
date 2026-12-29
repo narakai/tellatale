@@ -102,6 +102,22 @@ about.
                     ; a weight of 0: nothing at all
 ```
 
+The pointer is part of the instruction. `adc $4F` is two bytes, `$65` for "add" and `$4F` for where: the address says which
+of the 224 values this weight is connected to, and that the instruction is there at all says that the weight is not 0. The
+usual way keeps those connections in a table and walks through it:
+
+```asm
+loop:
+    ldx table,y     ; which value? 4 cycles
+    adc $00,x       ; fetch it and add: 4 cycles
+    iny             ; 2 cycles
+    bne loop        ; 3 cycles
+```
+
+That is 13 cycles for each weight; written out, it is 3 (4 for a shared value outside zero page). The price is hundreds of kilobytes of
+`adc`, and ROM is what a cartridge has plenty of. Real pointers, worked out as he speaks, remain only for looking
+things up, such as the row of spelling habits for the last two letters.
+
 A value is at most 6, so 42 of them stay below 256: within such a chunk nothing can
 carry, and `adc` follows `adc` with no `clc` and no high byte. What has to be subtracted is
 added up first, flipped once with `eor #$FF`, and the rest is added on top.
