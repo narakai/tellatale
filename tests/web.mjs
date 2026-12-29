@@ -65,6 +65,7 @@ function type(text) {
     while (byte('key_x') !== x) press(byte('key_x') < x ? 'right' : 'left')
     press('a')
   }
+  if (text.endsWith(' ')) pause(60) // he hears spaces that will be cut off
   press('start')
 }
 
@@ -79,7 +80,7 @@ menu(); press('right'); press('up'); press('up'); pause(20); press('a'); read()
 menu(); type('who am i'); read()
 menu(); type('you have the key'); read()
 menu(); type('the door is open'); read()
-menu(); type('goodbye'); read()
+menu(); type('goodbye   '); read()
 page('outro')
 console.log('SPEED', Math.round(cycles / letters), letters)
 console.log('VOICE', voice)

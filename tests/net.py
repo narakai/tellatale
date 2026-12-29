@@ -46,7 +46,7 @@ def tape(man, seed):
     for q in rng.sample(ASKED, 3):
         out += [0xFC] + [man.cards.index(c) for c in story + rng.choice("123")]
         out += [rng.randrange(len(man.cards) - 14)]           # the subject, or 0 for none
-        out += [man.index[c] for c in q + "\n"] + [0xFE]
+        out += [man.index[c] for c in q + man.end] + [0xFE]
     return out + [0xFF]
 
 

@@ -64,7 +64,7 @@ class Batch:
         return self.blend[keep, h.long(), (c.unsqueeze(-1) >= self.th).sum(-1)]
 
     def answer(self, h, codes, heard, gen):
-        """heard: one 'question newline' each. Returns (answers, new state)."""
+        """heard: one question with its end each. Returns (answers, new state)."""
         story = self.listen(codes)
         n, width = len(heard), max(map(len, heard))
         ids = torch.tensor([[AT[c] for c in q.ljust(width, "\n")] for q in heard])
@@ -98,7 +98,7 @@ def check(ref, batch, name):
         ref.reset()
         h = batch.fresh(1)
         for _, _, code, q, r in talk:
-            for part, mine in ((q + "\n", 0), (r + "\n", 1)):
+            for part, mine in ((q + ref.end, 0), (r + "\n", 1)):
                 gist = batch.think(h, gist) if mine else batch.listen([code])
                 ref.think() if mine else ref.listen(code)
                 known += [[[float(c in code) for c in ref.cards]]] * len(part)
@@ -154,7 +154,7 @@ def judge(batch, talks, seed=0):
     for i in range(len(talks[0])):
         codes = [t[i][2] + MARKS.get(b, "") for t, b in zip(talks, about)]
         about = [subject(b, t[i][3], t[i][2][:4]) for t, b in zip(talks, about)]
-        said, h = batch.answer(h, codes, [t[i][3] + "\n" for t in talks], gen)
+        said, h = batch.answer(h, codes, [t[i][3] + batch.ref.end for t in talks], gen)
         turns.append([rate(*t[i][:3], a) for t, a in zip(talks, said)])
         answers.append(said)
     return turns, answers

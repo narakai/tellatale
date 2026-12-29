@@ -12,7 +12,7 @@ from pathlib import Path
 import torch
 import torch.nn.functional as F
 
-from corpus import CARDS_IN, DEALS, MARKS, SYMBOLS, conversation, telling
+from corpus import CARDS_IN, DEALS, END, MARKS, SYMBOLS, conversation, telling
 from model import Nails, OldMan
 
 RUNS = Path(__file__).resolve().parent / "runs"
@@ -30,7 +30,7 @@ def stream(seed):
     while True:
         text, his, known = "", [], []
         for topic, kind, code, q, r in conversation(rng):
-            heard = q + "\n"
+            heard = q + END
             known += [(CODE_AT[code[:5]], SUBJECTS.index(code[5:]))] * (len(heard) + len(r) + 1)
             text += heard + r + "\n"
             tell = telling(topic, kind, code, r)
@@ -40,7 +40,7 @@ def stream(seed):
             yield ids[i], ids[i + 1] if his[i + 1] else 0, i > 0, his[i] > 0, his[i + 1], *known[i]
 
 
-ROWS, LENGTH, POOLS = 512, 2048, 24         # 24 pools of a million letters
+ROWS, LENGTH, POOLS, COLUMNS = 512, 2048, 60, 7     # 60 pools of a million letters
 
 
 def letters(job):
@@ -51,7 +51,7 @@ def letters(job):
 
 def dataset(device, exam=256):
     """Generated once per version of the corpus, on all cores, then read from disk."""
-    source = (Path(__file__).parent / "corpus.py").read_bytes() + b"7 columns"
+    source = (Path(__file__).parent / "corpus.py").read_bytes() + b"%d pools, %d columns" % (POOLS, COLUMNS)
     tag = hashlib.sha256(source).hexdigest()[:12]
     path = RUNS / f"data-{tag}.pt"
     if not path.exists():
@@ -59,12 +59,13 @@ def dataset(device, exam=256):
         jobs = [(1000 + i, ROWS * LENGTH // parts) for i in range((POOLS + 1) * parts)]
         with ProcessPoolExecutor() as ex:
             raw = b"".join(ex.map(letters, jobs))
-        torch.save(torch.frombuffer(bytearray(raw), dtype=torch.uint8).reshape(POOLS + 1, ROWS, LENGTH, 7), path)
+        torch.save(torch.frombuffer(bytearray(raw), dtype=torch.uint8).reshape(POOLS + 1, ROWS, LENGTH, COLUMNS), path)
     blocks = []
     for p in torch.load(path):
-        x, y, keep, talk, score, code, mark = p.permute(2, 1, 0).to(device)
-        score = score * ((keep == 0).cumsum(0) > 0)     # a row may open in mid-conversation
-        blocks.append((x.int(), y.long(), keep.float().unsqueeze(-1), talk.float().unsqueeze(-1), score.float(), code.int(), mark.int()))
+        p = p.permute(2, 1, 0).contiguous()
+        fresh = (p[2] == 0).cumsum(0) > 0               # a row may open in mid-conversation
+        p[4] *= fresh
+        blocks.append(tuple(p.to(device)))              # bytes, unpacked a block at a time
     test = tuple(v[:exam] for v in blocks.pop())
     return blocks, test
 
@@ -72,6 +73,8 @@ def dataset(device, exam=256):
 def loss_on(model, block, h=None, heed=1):
     """heed: how much more a telling letter counts."""
     x, y, keep, talk, score, code, mark = block
+    x, y, code, mark = x.int(), y.long(), code.int(), mark.int()
+    keep, talk = keep.float().unsqueeze(-1), talk.float().unsqueeze(-1)
     story = KNOWN.to(x.device)[code, mark]
     logits, h = model(x, keep, talk, story, h)
     score = score.flatten()
@@ -87,7 +90,7 @@ def bits(model, test):
 
 def save(model, name, v):
     torch.save({"model": model.state_dict(), "hidden": model.hidden, "reach": model.reach,
-                "cards": CARDS_IN, "symbols": SYMBOLS, "bits": v}, RUNS / f"{name}.pt")
+                "cards": CARDS_IN, "symbols": SYMBOLS, "end": END, "bits": v}, RUNS / f"{name}.pt")
 
 
 def main():

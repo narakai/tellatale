@@ -59,6 +59,7 @@ class OldMan:
         self.pair = m["pair"]                  # what tends to follow the last two letters
         self.blend = blend_table(len(self.gate_thresholds), len(self.thresholds))
         self.cards = m["cards"]
+        self.end = m.get("end", "\n")          # after a question: newlines, a moment to think
         self.index = {c: i for i, c in enumerate(self.symbols)}
         for name in ("gate_w", "cand_w", "gate_g", "cand_g", "out_w"):
             rows = m[name]
@@ -111,7 +112,7 @@ class OldMan:
     def reply(self, question, code, rng=random):
         """Continues the conversation: the state carries over until reset()."""
         self.listen(code)
-        for c in f"{question}\n":
+        for c in question + self.end:
             self.feed(c)
         self.think()
         out = ""

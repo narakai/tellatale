@@ -46,16 +46,16 @@ the program is the inference. Only the letters, the story and the spelling habit
 | | |
 |---|---:|
 | ternary weights | 208,320 |
-| nonzero | 118,407 |
-| 6502 additions they compile to | **67,798** |
+| nonzero | 123,037 |
+| 6502 additions they compile to | **69,735** |
 | state | 224 values of 0-6 |
 | alphabet | 34 symbols |
 | code and tables of the network | 29 banks of 16 KB |
 | RAM | the console's own 2 KB, no more |
-| one letter through the network | **141,424 cycles** |
-| choosing the next letter | 12,844 cycles |
-| both together | **0.086 s** at 1.79 MHz |
-| ROM against the reference | 1,682 letters: every state, gist and choice equal |
+| one letter through the network | **143,074 cycles** |
+| choosing the next letter | 12,522 cycles |
+| both together | **0.087 s** at 1.79 MHz |
+| ROM against the reference | 1,591 letters: every state, gist and choice equal |
 
 Cycles were measured in Mesen 2, with interrupts off. It has not run
 on a real console yet.
@@ -159,7 +159,7 @@ a random number generator of 38 cycles. The noise is scaled for a temperature of
 
 The question under the cursor already goes through the network, letter by letter. The next
 state is built beside the old one, so a letter can be dropped halfway at no cost when the
-cursor moves on. In the test game he starts to speak 1.6 seconds after a question asked
+cursor moves on. In the test game he starts to speak 1.9 seconds after a question asked
 at once, and 0.3 after one he had time to hear.
 
 ### Two kilobytes
@@ -192,22 +192,29 @@ All versions sat the same four papers, about 6,200 questions of each kind across
 with stories drawn at random, graded by a script. An answer is right if it is one of the lines he should
 know for this story, or a new line very close to one.
 
-| | version 1.0 | version 1.1 | **version 1.2** |
-|---|---:|---:|---:|
-| menu question, right answer | 75.0% | 86.7% | **93.7%** |
-| the same with a typo | 57.5% | 70.8% | **75.4%** |
-| the question after that | 74.1% | 81.9% | **86.8%** |
-| "why?" or "tell me more" | 28.5% | 83.7% | **91.6%** |
-| names the wrong friend, menu | 25.1% | 14.0% | **1.3%** |
-| names the wrong friend, follow-up | 38.2% | 22.4% | **2.6%** |
-| tells the wrong story | 3.8% | 3.1% | **0.1%** |
-| menu answers without a made-up word | 87.5% | 95.5% | **97.1%** |
-| follow-ups without a made-up word | 71.2% | 94.8% | **96.4%** |
+| | version 1.0 | version 1.1 | version 1.2 | **version 1.3** |
+|---|---:|---:|---:|---:|
+| menu question, right answer | 75.0% | 86.7% | 93.7% | **96.1%** |
+| the same with a typo | 57.5% | 70.8% | 75.4% | **86.8%** |
+| the question after that | 74.1% | 81.9% | 86.8% | **92.5%** |
+| "why?" or "tell me more" | 28.5% | 83.7% | 91.6% | **93.0%** |
+| names the wrong friend, menu | 25.1% | 14.0% | 1.3% | **1.1%** |
+| names the wrong friend, follow-up | 38.2% | 22.4% | 2.6% | **1.9%** |
+| tells the wrong story | 3.8% | 3.1% | 0.1% | **0.1%** |
+| menu answers without a made-up word | 87.5% | 95.5% | 97.1% | **98.2%** |
+| follow-ups without a made-up word | 71.2% | 94.8% | 96.4% | **97.4%** |
 
 Some letters matter more than others. When he names the friend who has the key, only the
 first letter of "gus" or "bert" depends on the story; such letters are fewer than one in a hundred,
 and learned last. Since version 1.2 a mistake there counts five times, and the vectors of the story learn four
 times as fast.
+
+A slip of the finger hurts most at the end of a question. Version 1.2 still got 91% right when the slip came
+twelve letters or more before the end, and 52% when it was among the last three: the wrong letter had upset his
+state, and there was nothing left to hear that could settle it. Since version 1.3 a question ends in three newlines instead
+of one. The two extra beats cost no weights, and a question under the cursor has them heard before it
+is asked. He also practises on more slips (35% of the questions, before it was 15%), many of them late, and on 2.5 times
+as many conversations.
 
 What did not help:
 
@@ -223,6 +230,8 @@ What did not help:
 - **Gates that tune themselves** (a slope of its own for each unit), and **practice in recovering**
   (training with 3% of his letters misheard). After eight minutes the first was at 0.195 bits a
   letter against 0.153 without it, and both together at 0.225.
+- **A quiz.** While training, a second goal: tell from the state at the end of a question what was asked. After
+  eight minutes it was at 0.258 bits a letter against 0.180 without, and he got fewer slips right, not more.
 
 ### How we know it is right
 
@@ -234,10 +243,10 @@ and expects him to notice.
 
 ### What he cannot do
 
-- He gets 6% of menu questions and 8% of follow-ups wrong or muddled, and now and then
+- He gets 4% of menu questions and 7% of follow-ups wrong or muddled, and now and then
   he makes up a word.
-- He still mixes up who has the key at times: 1.3% of the menu answers that mention his friend name
-  the wrong one, and 2.6% of the follow-ups.
+- He still mixes up who has the key at times: 1.1% of the menu answers that mention his friend name
+  the wrong one, and 1.9% of the follow-ups.
 - He speaks English only, and knows nothing outside his dungeon.
 - [elya-nes](https://github.com/Scottcjn/elya-nes) put a language model on the NES before us:
   a transformer that writes little stories. This is a different kind of network with a
@@ -250,7 +259,7 @@ and expects him to notice.
 
 Retraining needs PyTorch in `.venv` (Python 3.11):
 
-    .venv/bin/python train/train.py --name main --minutes 60 --heed 5 --story 4
+    .venv/bin/python train/train.py --name main --minutes 90 --heed 5 --story 4
     .venv/bin/python train/export.py main              # writes model/oldman.json
     .venv/bin/python train/evaluate.py main            # parity checks and quality
 

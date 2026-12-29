@@ -48,6 +48,7 @@ def main():
     data = {
         "symbols": SYMBOLS,
         "cards": CARDS_IN,
+        "end": ck.get("end", "\n"),
         "deals": DEALS,
         "hidden": n,
         "start": reach,

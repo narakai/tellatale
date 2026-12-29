@@ -34,6 +34,7 @@ import textwrap
 
 SYMBOLS = "\n abcdefghijklmnopqrstuvwxyzI.,?!'"     # what he can say
 DEALS = ("ABC", "DEF", "GHJ", "KLM")
+END = "\n\n\n"                                     # a question ends, and he takes a moment
 COLS, ROWS = 24, 4                                  # the dialogue box
 STORIES = ["".join(s) for s in itertools.product(*DEALS)]
 
@@ -508,9 +509,10 @@ FOLLOW = {q.rstrip("?").lower() for q in WHY + MORE}
 ASKS = {s: {t: {q.rstrip("?").lower() for q in presets(t, s)} for t in TOPICS} for s in STORIES}
 
 
-def typo(rng, q):
-    """One slip on the on-screen keyboard: a letter dropped, doubled or replaced."""
-    i = rng.randrange(len(q))
+def typo(rng, q, last=None):
+    """One slip on the on-screen keyboard: a letter dropped, doubled or replaced. last: only
+    among so many letters at the end."""
+    i = rng.randrange(max(0, len(q) - last) if last else 0, len(q))
     return q[:i] + rng.choice(("", q[i] * 2, rng.choice("abcdefghijklmnopqrstuvwxyz"))) + q[i + 1:]
 
 
@@ -526,6 +528,9 @@ def reply(rng, topic, kind, code):
             return text
 
 
+SLIPS = 0.35                            # this share of the questions has a slip in it
+
+
 def question(rng, topic, kind, code):
     q = deal(rng.choice({"say": TOPICS[topic]["ask"], "why": WHY, "more": MORE}[kind]), code[:4])
     if (topic, kind) == ("unknown", "say") and rng.random() < 0.5:
@@ -533,8 +538,8 @@ def question(rng, topic, kind, code):
     q = re.sub(r"\{(\w+)\}", lambda m: rng.choice(OTHER[m[1]]), q)
     if rng.random() < 0.3:              # players skip punctuation
         q = q.rstrip("?")
-    if len(q) > 4 and rng.random() < 0.15:
-        q = typo(rng, q)
+    if len(q) > 4 and rng.random() < SLIPS:
+        q = typo(rng, q, rng.choice((None, 5)))         # a late slip leaves him no time to recover
     return q
 
 

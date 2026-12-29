@@ -467,7 +467,10 @@ take_row:
     jsr listen
 :
     lda asked_len
-    sta limit
+    beq :+
+    clc
+    adc #BEATS
+:   sta limit
     ; fall through
 
 ; Back to the state before this question.
@@ -513,11 +516,15 @@ ahead_step:
 @idle:
     rts
 
-; Feed letter number fed_len of the question.
+; Feed letter number fed_len of the question. After the last one come the beats: newlines,
+; which let him settle on what he heard, in case it ended in a slip.
 hear:
     ldx fed_len
+    lda #0
+    cpx asked_len
+    bcs :+
     jsr letter_at
-    tax
+:   tax
     jsr feed
     bcs :+
     inc fed_len
@@ -589,6 +596,8 @@ reply:
     sta turns
 :
     lda asked_len
+    clc
+    adc #BEATS
     sta limit
 @hear:
     lda fed_len
@@ -597,8 +606,6 @@ reply:
     jsr hear
     jmp @hear
 @heard:
-    ldx #0
-    jsr feed
     jsr think
     lda #0
     sta word_len
@@ -1002,6 +1009,10 @@ recognise:
     bne @trim
 @search:
     stx asked_len
+    cpx fed_len                 ; he has heard spaces that are gone now?
+    bcs :+
+    jsr restart
+:
     ldy #0
 @question:
     sty temp

@@ -37,6 +37,7 @@ BLEND     = $C100
 LEVEL     = $C200 + 175         ; from -175 to 256
 EIGHT     = $C3B0
 SYMBOLS   = 34
+BEATS     = 3                   ; newlines after a question: a moment to think, as in train/corpus.py
 CARDS     = 5                   ; the deal and the stage; then in `known` the subject
 
 ; ---------------------------------------------------------------- sums

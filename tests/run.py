@@ -58,7 +58,7 @@ def replay(log):
         if fresh != "0":
             man.reset()
         man.listen(code)
-        for c in clean(asked, man.symbols) + "\n":
+        for c in clean(asked, man.symbols) + man.end:
             man.feed(c)
         assert list(bytes.fromhex(state)) == man.h, f"the ROM heard something else than {code} {asked!r}"
         man.think()
