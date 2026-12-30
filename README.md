@@ -20,6 +20,8 @@ The old man has a second cartridge, in [`rpg/`](rpg/). This time he tells a stor
 a dwarf or a thief on the way to a red dragon. You choose what to do, a die decides how it goes, and he tells what
 came of it, letter by letter, with a network of his own. The cards are dealt anew for every game.
 
+**[Download the ROM](https://github.com/narakai/tellatale/releases/tag/tale-v1.0)** for an emulator that knows mapper 30, or build it yourself.
+
 <p>
   <img src="docs/rpg-title.png" width="32%" alt="The title">
   <img src="docs/rpg-forest.png" width="32%" alt="A spider in the forest">
@@ -32,7 +34,7 @@ The program keeps the rules, the hearts and the bag, and shows the network what 
 finds the words. It has 208,320 ternary weights again, 88 cards, and a dictionary of 773 words that it cannot leave.
 In 400 simulated games 99.5% of his sentences were right, and 85% of the games had no slip at all. Every place has a
 tune of its own. It is the same board, 512 KB and mapper 30; 32 KB of it are still free. Like the first one, it has only
-run in emulators. There is no download yet: build it yourself.
+run in emulators.
 
     make -C rpg tale        # build/rpg/tale.nes
     make -C rpg run-tale    # open it in Mesen
