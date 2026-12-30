@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The page to play on: the same ROM as build/, and an emulator that gets every reply right.
+"""The emulator of the page to play on: does it get every reply of the first game right?
 Needs node.   python3 tests/web.py [games]"""
 import json
 import re
@@ -7,7 +7,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from run import BUILD, ROM, ROOT, capitals, pages, replay, symbols
+from run import BUILD, ROOT, capitals, pages, replay, symbols
 
 
 def play(seed):
@@ -24,7 +24,6 @@ def play(seed):
 
 
 def main():
-    assert (ROOT / "docs/oldman.nes").read_bytes() == ROM.read_bytes(), "docs/oldman.nes is not the ROM in build/"
     (BUILD / "symbols.json").write_text(json.dumps(symbols()))
     games = int(sys.argv[1]) if len(sys.argv) > 1 else 4
     with ThreadPoolExecutor(4) as pool:

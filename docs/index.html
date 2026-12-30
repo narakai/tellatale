@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tell a Tale: a language model on the NES</title>
-<meta name="description" content="Talk to an old man who has guarded a dungeon for three hundred years. A tiny language model, running on an NES in your browser.">
+<meta name="description" content="An old man tells a story, and you are in it. A tiny language model finds every word, running on an NES in your browser.">
 <meta property="og:title" content="Tell a Tale">
-<meta property="og:description" content="A tiny language model on the NES. Ask him anything.">
-<meta property="og:image" content="https://narakai.github.io/tellatale/first.png">
+<meta property="og:description" content="An old man tells a story, and you are in it. A tiny language model on the NES.">
+<meta property="og:image" content="https://narakai.github.io/tellatale/tavern.png">
 <meta name="theme-color" content="#0c0b12">
 <link rel="icon" href="data:,">
 <style>
@@ -65,7 +65,7 @@ footer option { color: #000 }
 </header>
 <div class="screen"><canvas width="256" height="240" tabindex="0" aria-label="NES"></canvas></div>
 <div class="keys">
-  <span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd><span data-t="move"></span></span>
+  <span><kbd>↑</kbd><kbd>↓</kbd><span data-t="move"></span></span>
   <span><kbd>Space</kbd><span data-t="a"></span></span>
   <span><kbd>⌫</kbd><span data-t="b"></span></span>
   <span><kbd>Enter</kbd><span data-t="start"></span></span>
@@ -78,7 +78,7 @@ footer option { color: #000 }
 </div>
 <footer>
   <button id="sound" aria-pressed="true"></button>
-  <a href="oldman.nes" download data-t="rom"></a>
+  <a href="tale.nes" download data-t="rom"></a>
   <a href="https://github.com/narakai/tellatale" id="how" data-t="how"></a>
   <select id="lang" aria-label="Language"><option value="en">English</option><option value="zh-CN">简体中文</option><option value="zh-TW">繁體中文</option><option value="ja">日本語</option><option value="ko">한국어</option></select>
 </footer>
@@ -86,11 +86,11 @@ footer option { color: #000 }
 import { Nes } from './nes.js'
 
 const TEXT = {
-  en: { about: 'An old man has guarded this dungeon for three hundred years. Every word is worked out by a tiny language model on an NES. Find the key, open the door.', move: 'choose', a: 'ask, next', b: 'delete', start: 'send', select: 'back', on: 'Sound on', off: 'Sound off', rom: 'Download the ROM', how: 'How it works', fail: 'The cartridge did not load. Please reload the page.' },
-  'zh-CN': { about: '老头守了三百年地牢。他说的每个字，都由一个跑在 NES 上的微型语言模型现场算出来。问出钥匙在哪，把门打开。他只懂英文。', move: '选择', a: '提问、继续', b: '删除', start: '发送', select: '返回', on: '声音：开', off: '声音：关', rom: '下载 ROM', how: '技术实现', fail: '卡带没有载入，请刷新页面。' },
-  'zh-TW': { about: '老頭守了三百年地牢。他說的每個字，都由一個跑在 NES 上的微型語言模型現場算出來。問出鑰匙在哪，把門打開。他只懂英文。', move: '選擇', a: '提問、繼續', b: '刪除', start: '送出', select: '返回', on: '聲音：開', off: '聲音：關', rom: '下載 ROM', how: '技術實作', fail: '卡匣沒有載入，請重新整理頁面。' },
-  ja: { about: '三百年、ダンジョンを守ってきた老人。その言葉はすべて、ファミコンで動く小さな言語モデルがその場で考えます。鍵のありかを聞き出し、扉を開けてください。話せるのは英語だけです。', move: '選ぶ', a: '質問・次へ', b: '削除', start: '送る', select: '戻る', on: '音：オン', off: '音：オフ', rom: 'ROMをダウンロード', how: '仕組み', fail: 'カセットを読み込めませんでした。ページを再読み込みしてください。' },
-  ko: { about: '삼백 년 동안 던전을 지켜 온 노인. 그가 하는 모든 말은 NES에서 도는 아주 작은 언어 모델이 그 자리에서 만들어 냅니다. 열쇠가 어디 있는지 알아내 문을 여세요. 영어만 알아듣습니다.', move: '선택', a: '질문, 다음', b: '삭제', start: '보내기', select: '뒤로', on: '소리 켬', off: '소리 끔', rom: 'ROM 내려받기', how: '작동 원리', fail: '카트리지를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.' },
+  en: { about: 'An old man tells a story, and you are in it, on the way to a red dragon. You choose, a die decides, and a tiny language model on an NES finds every word he says.', move: 'choose', a: 'confirm, next', b: 'bag', start: 'start', select: 'music', on: 'Sound on', off: 'Sound off', rom: 'Download the ROM', how: 'How it works', fail: 'The cartridge did not load. Please reload the page.' },
+  'zh-CN': { about: '老头讲故事，你就在故事里，去找一条红龙。你来选，骰子定成败，他说的每个字都由一个跑在 NES 上的微型语言模型现场想出来。游戏是英文的。', move: '选择', a: '确定、继续', b: '背包', start: '开始', select: '音乐', on: '声音：开', off: '声音：关', rom: '下载 ROM', how: '技术实现', fail: '卡带没有载入，请刷新页面。' },
+  'zh-TW': { about: '老頭講故事，你就在故事裡，去找一條紅龍。你來選，骰子定成敗，他說的每個字都由一個跑在 NES 上的微型語言模型現場想出來。遊戲是英文的。', move: '選擇', a: '確定、繼續', b: '背包', start: '開始', select: '音樂', on: '聲音：開', off: '聲音：關', rom: '下載 ROM', how: '技術實作', fail: '卡匣沒有載入，請重新整理頁面。' },
+  ja: { about: '老人が物語を語り、あなたはその中で赤い竜のもとへ向かいます。選ぶのはあなた、決めるのはサイコロ。老人の言葉はすべて、ファミコンで動く小さな言語モデルがその場で考えます。ゲームは英語です。', move: '選ぶ', a: '決定・次へ', b: '持ち物', start: 'スタート', select: '音楽', on: '音：オン', off: '音：オフ', rom: 'ROMをダウンロード', how: '仕組み', fail: 'カセットを読み込めませんでした。ページを再読み込みしてください。' },
+  ko: { about: '노인이 이야기를 들려주고, 당신은 그 이야기 속에서 붉은 용을 찾아갑니다. 고르는 것은 당신, 정하는 것은 주사위. 노인의 모든 말은 NES에서 도는 아주 작은 언어 모델이 그 자리에서 만들어 냅니다. 게임은 영어입니다.', move: '선택', a: '결정, 다음', b: '가방', start: '시작', select: '음악', on: '소리 켬', off: '소리 끔', rom: 'ROM 내려받기', how: '작동 원리', fail: '카트리지를 불러오지 못했습니다. 페이지를 새로 고쳐 주세요.' },
 }
 const $ = q => document.querySelector(q)
 const store = { get: k => { try { return localStorage.getItem(k) } catch {} }, set: (k, v) => { try { localStorage.setItem(k, v) } catch {} } }
@@ -179,7 +179,7 @@ function play(samples) {
 // ---------------------------------------------------------------- run
 speak()
 try {
-  const answer = await fetch('oldman.nes')
+  const answer = await fetch('tale.nes')
   if (!answer.ok) throw new Error(answer.status)
   const nes = new Nes(new Uint8Array(await answer.arrayBuffer()))
   const context = canvas.getContext('2d', { alpha: false }), image = new ImageData(new Uint8ClampedArray(nes.pixels.buffer), 256, 240)

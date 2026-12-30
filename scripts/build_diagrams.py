@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""Draw the pictures of the READMEs: docs/<name>.<language>.svg, from the model and the pixel
-art, and docs/<name>.png, from the screenshots `make test` took.
+"""Draw the pictures of the READMEs: docs/<name>.<language>.svg, from the model of the tale and
+the pixel art; and docs/<name>.png, from screenshots, three times as big.
 
-    python3 scripts/build_diagrams.py ADDITIONS BANKS SECONDS      as `make` and `make test-net` report them
+    python3 scripts/build_diagrams.py BANKS SECONDS [NAME=SHOT.png ...]
+
+BANKS and SECONDS as `make -C rpg tale` and `make -C rpg test-net` report them.
 """
+import random
 import struct
 import sys
 import zlib
@@ -12,6 +15,9 @@ from pathlib import Path
 from oldman import OldMan
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "rpg"))
+from tale import END, code, conversation, mind, turn  # noqa: E402
+
 W = 880
 BG, INK, DIM, FRAME, PANEL = "#0c0b12", "#f3dfc4", "#a99680", "#7d4b22", "#17141f"
 PLUS, MINUS, GOLD, NONE = "#f58a6c", "#4fb3b5", "#ecb65c", "#2b2733"
@@ -24,14 +30,14 @@ CJK = {"en": ("serif", "sans-serif"),
        "ja": ("'Hiragino Mincho ProN','Noto Serif CJK JP','Yu Mincho',serif", "'Hiragino Sans','Noto Sans CJK JP','Yu Gothic',sans-serif"),
        "ko": ("'AppleMyungjo','Noto Serif CJK KR',Batang,serif", "'Apple SD Gothic Neo','Noto Sans CJK KR','Malgun Gothic',sans-serif")}
 
-# Every line of every picture. {add} {banks} {sec} are filled in from the command line.
+# Every line of every picture. {banks} {sec} are filled in from the command line.
 TEXT = {
 "en": dict(
     overview="From a story to a cartridge",
-    steps=[("Story", "81 stories,", "endless talks"), ("Training", "208,320 weights:", "−1, 0 or 1"), ("Compiler", "a weight becomes", "an instruction"),
+    steps=[("Tale", "88 cards,", "endless games"), ("Training", "208,320 weights:", "−1, 0 or 1"), ("Compiler", "a weight becomes", "an instruction"),
            ("Cartridge", "{banks} banks of", "16 KB, mostly code"), ("NES", "a letter every", "{sec} seconds")],
     letter="What happens for every letter",
-    heard="the last letter", story="the story", gist="the gist", state="224 values, 0–6",
+    heard="the last letter", story="the cards", gist="the gist", state="224 values, 0–6",
     keep=("How much to keep?", "0, ⅓, ⅔ or all"), new=("What is new?", "a value, 0–6"), blend=("Mix", "one table lookup"),
     after="the next state", score=("34 scores", "plus noise"), best="largest wins", loop="and again, with the new letter",
     program="The weights are the program", row="one row of the matrix", state_row="the state", code="what the cartridge holds",
@@ -40,10 +46,10 @@ TEXT = {
     once="worked out once, kept in RAM", count_before="7 additions", count_after="4 additions, and 1 for s"),
 "zh-CN": dict(
     overview="从故事到卡带",
-    steps=[("故事", "81 种故事", "无限的对话"), ("训练", "208,320 个权重", "只有 −1、0、1"), ("编译", "一个权重", "变成一条指令"),
+    steps=[("故事", "88 张卡片", "无限的游戏"), ("训练", "208,320 个权重", "只有 −1、0、1"), ("编译", "一个权重", "变成一条指令"),
            ("卡带", "{banks} 个 16 KB bank", "几乎全是代码"), ("NES", "每 {sec} 秒", "一个字母")],
     letter="每个字母都要走一遍",
-    heard="上一个字母", story="故事", gist="主旨", state="224 个值，0–6",
+    heard="上一个字母", story="卡片", gist="主旨", state="224 个值，0–6",
     keep=("旧值留多少？", "0、⅓、⅔ 或全部"), new=("新值是什么？", "0–6"), blend=("混合", "查一次表"),
     after="下一个状态", score=("34 个分数", "加上噪声"), best="最大的胜出", loop="带着新字母，再来一遍",
     program="权重就是程序", row="矩阵的一行", state_row="状态", code="卡带里放的东西",
@@ -52,10 +58,10 @@ TEXT = {
     once="只算一次，存进内存", count_before="7 次加法", count_after="4 次加法，外加算 s 的 1 次"),
 "zh-TW": dict(
     overview="從故事到卡匣",
-    steps=[("故事", "81 種故事", "無限的對話"), ("訓練", "208,320 個權重", "只有 −1、0、1"), ("編譯", "一個權重", "變成一道指令"),
+    steps=[("故事", "88 張卡片", "無限的遊戲"), ("訓練", "208,320 個權重", "只有 −1、0、1"), ("編譯", "一個權重", "變成一道指令"),
            ("卡匣", "{banks} 個 16 KB bank", "幾乎全是程式碼"), ("NES", "每 {sec} 秒", "一個字母")],
     letter="每個字母都要走一遍",
-    heard="上一個字母", story="故事", gist="主旨", state="224 個值，0–6",
+    heard="上一個字母", story="卡片", gist="主旨", state="224 個值，0–6",
     keep=("舊值留多少？", "0、⅓、⅔ 或全部"), new=("新值是什麼？", "0–6"), blend=("混合", "查一次表"),
     after="下一個狀態", score=("34 個分數", "加上雜訊"), best="最大的勝出", loop="帶著新字母，再來一遍",
     program="權重就是程式", row="矩陣的一列", state_row="狀態", code="卡匣裡放的東西",
@@ -64,10 +70,10 @@ TEXT = {
     once="只算一次，存進記憶體", count_before="7 次加法", count_after="4 次加法，外加算 s 的 1 次"),
 "ja": dict(
     overview="物語がカセットになるまで",
-    steps=[("物語", "81通りの話と", "無数の会話"), ("学習", "208,320個の重み", "−1・0・1だけ"), ("コンパイル", "重みひとつが", "命令ひとつに"),
+    steps=[("物語", "88枚のカードと", "無数のゲーム"), ("学習", "208,320個の重み", "−1・0・1だけ"), ("コンパイル", "重みひとつが", "命令ひとつに"),
            ("カセット", "16 KB × {banks}バンク", "ほとんどがコード"), ("ファミコン", "{sec}秒ごとに", "一文字")],
     letter="一文字ごとに起きること",
-    heard="直前の文字", story="物語", gist="要旨", state="224個の値、0–6",
+    heard="直前の文字", story="カード", gist="要旨", state="224個の値、0–6",
     keep=("どれだけ残す？", "0・⅓・⅔・全部"), new=("新しい値は？", "0–6"), blend=("混ぜる", "表を一度引く"),
     after="次の状態", score=("34個の点数", "＋ノイズ"), best="最大が勝つ", loop="新しい文字で、もう一度",
     program="重みがそのままプログラム", row="行列の一行", state_row="状態", code="カセットの中身",
@@ -76,10 +82,10 @@ TEXT = {
     once="一度だけ計算してRAMに置く", count_before="加算7回", count_after="加算4回と、sの分が1回"),
 "ko": dict(
     overview="이야기가 카트리지가 되기까지",
-    steps=[("이야기", "81가지 이야기,", "끝없는 대화"), ("학습", "가중치 208,320개", "−1, 0, 1뿐"), ("컴파일", "가중치 하나가", "명령어 하나로"),
+    steps=[("이야기", "카드 88장,", "끝없는 게임"), ("학습", "가중치 208,320개", "−1, 0, 1뿐"), ("컴파일", "가중치 하나가", "명령어 하나로"),
            ("카트리지", "16 KB 뱅크 {banks}개", "거의 모두 코드"), ("NES", "{sec}초마다", "한 글자")],
     letter="글자 하나마다 일어나는 일",
-    heard="직전 글자", story="이야기", gist="요지", state="값 224개, 0–6",
+    heard="직전 글자", story="카드", gist="요지", state="값 224개, 0–6",
     keep=("얼마나 남길까?", "0, ⅓, ⅔, 전부"), new=("새 값은?", "0–6"), blend=("섞기", "표를 한 번 조회"),
     after="다음 상태", score=("점수 34개", "+ 노이즈"), best="가장 큰 값이 승리", loop="새 글자로 다시 한 번",
     program="가중치가 곧 프로그램", row="행렬의 한 행", state_row="상태", code="카트리지에 담긴 것",
@@ -176,17 +182,23 @@ def overview(man, t, lang, fill):
 
 
 def letter(man, t, lang, fill):
+    rng = random.Random(3)
+    moment = next(m for m in conversation(rng) if m.turn == "say" and len(mind(m)) == 5)
+    line = turn(moment)[2]
     man.reset()
-    man.listen("BEHK1")
-    for c in "where is the key?\n":
+    man.listen(mind(moment))
+    for c in code(moment.label) + END:
+        man.feed(c)
+    man.think()
+    heard = line.index(" ") + 2                 # in the middle of a word he is sure of the next letter
+    for c in line[:heard]:
         man.feed(c)
     before = man.h
-    man.think()
-    man.feed("t")
+    man.feed(line[heard])
     out = []
     # what goes in
     out += [grid(36, 88, before, 16, 9, level), text(107, 234, t["state"], 13.5, DIM)]
-    for y, name, mark in ((258, "heard", "t"), (300, "story", "BEHK1"), (342, "gist", "")):
+    for y, name, mark in ((258, "heard", line[heard].replace(" ", "␣")), (300, "story", f"× {len(mind(moment))}"), (342, "gist", "")):
         out += [rect(36, y, 142, 34, PANEL, 7), text(50, y + 22, t[name], 14, INK, "s", "start")]
         out.append(text(166, y + 22, mark, 13, GOLD, "m", "end") if mark else grid(118, y + 8, [round((v + 127) * 6 / 254) for v in man.gate_c[:18]], 6, 6.5, level))
     out += [f'<path d="M190 88 h8 v288 h-8" fill="none" stroke="{DIM}" stroke-width="1.5"/>']
@@ -288,14 +300,15 @@ def enlarge(source, target, scale=3):
 
 
 def main():
-    add, banks, sec = sys.argv[1:4]
-    man, out = OldMan(), ROOT / "docs"
+    banks, sec, *shots = sys.argv[1:]
+    man, out = OldMan(ROOT / "rpg/teller.json"), ROOT / "docs"
     out.mkdir(exist_ok=True)
     for lang, t in TEXT.items():
         for f in (overview, letter, program, share):
-            (out / f"{f.__name__}.{lang}.svg").write_text(f(man, t, lang, dict(add=add, banks=banks, sec=sec)))
-    for shot in ("menu", "first", "open"):
-        enlarge(ROOT / f"build/shots/good/{shot}.png", out / f"{shot}.png")
+            (out / f"{f.__name__}.{lang}.svg").write_text(f(man, t, lang, dict(banks=banks, sec=sec)))
+    for shot in shots:
+        name, source = shot.split("=")
+        enlarge(Path(source), out / f"{name}.png")
     print(f"diagrams: {4 * len(TEXT)} in docs/, {sum(p.stat().st_size for p in out.glob('*.svg')) // 1024} KB")
 
 

@@ -1,10 +1,10 @@
-// Plays the page's ROM in the page's emulator (docs/nes.js). Prints what web.py needs to
+// Plays the first game in the page's emulator (docs/nes.js). Prints what web.py needs to
 // replay the conversations with the reference.   node tests/web.mjs symbols.json seed
 import { readFileSync } from 'node:fs'
 import { Nes } from '../docs/nes.js'
 
 const at = JSON.parse(readFileSync(process.argv[2]))
-const nes = new Nes(new Uint8Array(readFileSync(new URL('../docs/oldman.nes', import.meta.url))))
+const nes = new Nes(new Uint8Array(readFileSync(new URL('../build/oldman.nes', import.meta.url))))
 const hex = (a, n) => Buffer.from(nes.ram.subarray(a, a + n)).toString('hex')
 const byte = name => nes.ram[at[name]]
 const BUTTON = { a: 1, b: 2, select: 4, start: 8, up: 16, down: 32, left: 64, right: 128 }

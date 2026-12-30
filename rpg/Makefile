@@ -6,11 +6,13 @@
 # make -C rpg test-rules  its rules alone, in many quick games
 # make -C rpg test-sound  every song and sound, note by note
 # make -C rpg test-tale   whole games against game.py and play.py, word by word
+# make -C rpg web         copy it to docs/, the page to play on
+# make -C rpg test-web    whole games in that page's own emulator (needs node)
 # make -C rpg test    all pairs in headless Mesen, and the text game's own check
 B   := ../build
 ROM := $(B)/figures.nes
 
-.PHONY: all run test test-net tale run-tale test-tale test-rules test-sound
+.PHONY: all run test test-net tale run-tale test-tale test-rules test-sound web test-web
 .DELETE_ON_ERROR:
 all: $(ROM)
 
@@ -70,3 +72,9 @@ test-tale: $(N)/tale.nes
 	python3 rom/test_tale.py
 test-sound: $(N)/tale.nes
 	python3 rom/test_sound.py
+
+# The page to play on: docs/ is served by GitHub Pages.
+web: $(N)/tale.nes
+	cp $< ../docs/tale.nes
+test-web: web
+	python3 rom/test_web.py

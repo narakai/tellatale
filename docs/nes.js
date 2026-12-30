@@ -1,5 +1,6 @@
-// A small NES, enough for the old man: the whole 6502, the background, one voice, mapper 30.
-// Not here, because he does not use them: sprites, scrolling, the other four sound channels.
+// A small NES, enough for the old man and his tales: the whole 6502, background and sprites, four
+// sound channels, mapper 30. Not here, because he does not use them: scrolling, tall sprites, the
+// limit of eight sprites a line, pitch bends, samples.
 const CPU_HZ = 1789773, LINE = 341 / 3, FRAME = 262 * LINE, VBLANK = 241 * LINE
 
 // Colours of the picture chip, as 0xRRGGBB
@@ -18,6 +19,8 @@ export class Nes {
     this.chr = new Uint8Array(0x8000)
     this.names = new Uint8Array(0x800)
     this.palette = new Uint8Array(32)
+    this.sprites = new Uint8Array(256)
+    this.taken = new Uint8Array(256 * 240)
     this.pixels = new Uint32Array(256 * 240)
     this.buttons = 0 // A B Select Start Up Down Left Right, A is bit 0
     this.samples = []
@@ -36,9 +39,11 @@ export class Nes {
     this.bank = 0
     this.chrBank = 0
     this.ctrl = this.mask = this.status = 0
-    this.addr = this.latch = this.buffer = 0
+    this.addr = this.latch = this.sprite = this.stall = 0
     this.pad = 0
-    this.sound = { duty: 0, volume: 0, period: 0, length: 0, on: 0, halt: 0, clock: 0, phase: 0, next: 0, level: 0 }
+    this.sound = { clock: 0, beat: 0, next: 0, level: 0, still: 0, channels: [0, 1, 2, 3].map(() => ({
+      on: 0, length: 0, hold: 0, volume: 0, fixed: 0, fade: 0, wait: 0, start: 0, // pulses and noise
+      duty: 0, period: 0, phase: 0, linear: 0, reload: 0, again: 0, noise: 1, short: 0 })) }
     this.pc = this.read(0xfffc) | this.read(0xfffd) << 8
   }
 
@@ -77,12 +82,16 @@ export class Nes {
         this.strobe = 0
         this.pad = this.buttons
       }
+    } else if (a === 0x4014) {
+      for (let i = 0; i < 256; i++) this.sprites[this.sprite + i & 255] = this.read(v << 8 | i)
+      this.stall = 513
     } else this.voice(a, v)
   }
 
   picture(r, v) {
     if (r === 0) this.ctrl = v
     else if (r === 1) this.mask = v
+    else if (r === 3) this.sprite = v
     else if (r === 5) this.latch ^= 1
     else if (r === 6) {
       this.addr = this.latch ? this.addr & 0xff00 | v : this.addr & 0xff | (v & 0x3f) << 8
@@ -91,63 +100,148 @@ export class Nes {
       const a = this.addr & 0x3fff
       if (a < 0x2000) this.chr[this.chrBank * 0x2000 + a] = v
       else if (a < 0x3f00) this.names[a & 0x7ff] = v
-      else this.palette[a & 31] = v & 63
+      else this.palette[a & (a & 3 ? 31 : 15)] = v & 63 // the first of four is the same for both
       this.addr += this.ctrl & 4 ? 32 : 1
     }
   }
 
-  // ---------------------------------------------------------------- sound: the first pulse channel
+  // ---------------------------------------------------------------- sound: two pulses, triangle, noise
   voice(a, v) {
-    const s = this.sound
-    if (a === 0x4000) {
+    const { sound } = this, s = sound.channels[a - 0x4000 >> 2]
+    if (a === 0x4015) sound.channels.forEach((c, i) => { if (!(c.on = v >> i & 1)) c.length = 0 })
+    else if (a === 0x4017) sound.clock = sound.beat = 0
+    else if (!s) return
+    else if ((a & 3) === 0) {
+      if (a === 0x4008) {
+        s.hold = v >> 7
+        s.again = v & 127
+        return
+      }
       s.duty = [0.125, 0.25, 0.5, 0.75][v >> 6]
-      s.halt = v & 32
+      s.hold = v >> 5 & 1
+      s.fixed = v >> 4 & 1
       s.volume = v & 15
-    } else if (a === 0x4002) s.period = s.period & 0x700 | v
-    else if (a === 0x4003) {
-      s.period = s.period & 0xff | (v & 7) << 8
-      s.phase = 0
+    } else if ((a & 3) === 2) {
+      if (a === 0x400e) {
+        s.period = NOISE[v & 15]
+        s.short = v >> 7
+      } else s.period = s.period & 0x700 | v
+    } else if ((a & 3) === 3) {
+      if (a !== 0x400f) s.period = s.period & 0xff | (v & 7) << 8
+      if (a < 0x4008) s.phase = 0
+      s.start = s.reload = 1
       if (s.on) s.length = LENGTHS[v >> 3]
-    } else if (a === 0x4015) {
-      s.on = v & 1
-      if (!s.on) s.length = 0
-    } else if (a === 0x4017) s.clock = 0
+    }
+  }
+
+  // 240 times a second: what fades, and what ends by itself
+  beat() {
+    const { sound } = this, [, , bass] = sound.channels
+    sound.beat ^= 1
+    for (const c of sound.channels) {
+      if (c === bass) continue
+      if (c.start) {
+        c.start = 0
+        c.fade = 15
+        c.wait = c.volume
+      } else if (c.wait) c.wait--
+      else {
+        c.wait = c.volume
+        if (c.fade) c.fade--
+        else if (c.hold) c.fade = 15
+      }
+    }
+    if (bass.reload) bass.linear = bass.again
+    else if (bass.linear) bass.linear--
+    if (!bass.hold) bass.reload = 0
+    if (!sound.beat) for (const c of sound.channels) if (c.length && !c.hold) c.length--
   }
 
   hear(cycles) {
-    const s = this.sound, half = 14914.5
-    s.clock += cycles
-    if (s.clock >= half) {
-      s.clock -= half
-      if (s.length && !s.halt) s.length--
+    const { sound, perSample } = this
+    sound.clock += cycles
+    if (sound.clock >= 7457.25) {
+      sound.clock -= 7457.25
+      this.beat()
     }
-    s.next -= cycles
-    while (s.next <= 0) {
-      s.next += this.perSample
-      s.phase += this.perSample / (16 * (s.period + 1))
-      s.phase -= Math.floor(s.phase)
-      const v = s.length && s.period > 7 ? (s.phase < s.duty ? 1 - s.duty : -s.duty) * s.volume / 15 : 0
-      s.level += (v - s.level) * 0.45 // the console's own filter takes the edge off
-      this.samples.push(s.level)
+    sound.next -= cycles
+    while (sound.next <= 0) {
+      sound.next += perSample
+      const [one, two, bass, drum] = sound.channels
+      let pulses = 0
+      for (const c of [one, two]) {
+        if (!c.length || c.period < 8) continue
+        c.phase += perSample / (16 * (c.period + 1))
+        c.phase -= Math.floor(c.phase)
+        if (c.phase < c.duty) pulses += c.fixed ? c.volume : c.fade
+      }
+      if (bass.length && bass.linear && bass.period > 1) {
+        bass.phase += perSample / (32 * (bass.period + 1))
+        bass.phase -= Math.floor(bass.phase)
+      }
+      const step = bass.phase * 32 | 0
+      let hiss = 0
+      if (drum.length) {
+        for (drum.phase += perSample; drum.phase >= drum.period; drum.phase -= drum.period) {
+          const bit = (drum.noise ^ drum.noise >> (drum.short ? 6 : 1)) & 1
+          drum.noise = drum.noise >> 1 | bit << 14
+        }
+        if (!(drum.noise & 1)) hiss = drum.fixed ? drum.volume : drum.fade
+      }
+      const rest = (step < 16 ? 15 - step : step - 16) / 8227 + hiss / 12241
+      const v = (pulses && 95.88 / (8128 / pulses + 100)) + (rest && 159.79 / (1 / rest + 100)) // as the chip mixes them
+      sound.still += (v - sound.still) * 0.002 // the console lets no standing level through
+      sound.level += ((v - sound.still) * 3.5 - sound.level) * 0.45 // and takes the edge off
+      this.samples.push(sound.level)
     }
   }
 
   // ---------------------------------------------------------------- picture: the whole frame at once
   draw() {
-    const { names, palette, pixels, chr } = this
-    const table = this.chrBank * 0x2000 + (this.ctrl & 16 ? 0x1000 : 0)
-    const colours = Array.from({ length: 16 }, (_, i) => {
-      const c = PALETTE[this.mask & 8 ? palette[i & 3 ? i : 0] : 0x0f]
-      return 0xff000000 | (c & 255) << 16 | c & 0xff00 | c >> 16
+    const { names, palette, pixels, chr, mask, taken } = this
+    const table = this.chrBank * 0x2000 + (this.ctrl & 16 ? 0x1000 : 0), dim = mask & 0xe0
+    const colours = Array.from({ length: 32 }, (_, i) => {
+      const c = PALETTE[mask & 0x18 ? palette[i & 3 ? i : 0] : 0x0f]
+      const [red, green, blue] = [c >> 16, c >> 8 & 255, c & 255].map((v, i) => dim && !(dim & 32 << i) ? v * 0.75 : v)
+      return (0xff000000 | blue << 16 | green << 8 | red) >>> 0
     })
-    for (let row = 0; row < 30; row++) {
-      for (let col = 0; col < 32; col++) {
-        const tile = table + names[row * 32 + col] * 16
-        const set = (names[0x3c0 + (row >> 2) * 8 + (col >> 2)] >> ((row & 2) * 2 + (col & 2)) & 3) * 4
-        for (let y = 0; y < 8; y++) {
-          const lo = chr[tile + y], hi = chr[tile + y + 8]
-          let at = (row * 8 + y) * 256 + col * 8
-          for (let bit = 7; bit >= 0; bit--) pixels[at++] = colours[set | lo >> bit & 1 | (hi >> bit & 1) << 1]
+    if (!(mask & 8)) {
+      pixels.fill(colours[0])
+      taken.fill(0)
+    } else {
+      for (let row = 0; row < 30; row++) {
+        for (let col = 0; col < 32; col++) {
+          const tile = table + names[row * 32 + col] * 16
+          const set = (names[0x3c0 + (row >> 2) * 8 + (col >> 2)] >> ((row & 2) * 2 + (col & 2)) & 3) * 4
+          for (let y = 0; y < 8; y++) {
+            const lo = chr[tile + y], hi = chr[tile + y + 8]
+            let at = (row * 8 + y) * 256 + col * 8
+            for (let bit = 7; bit >= 0; bit--) {
+              const c = lo >> bit & 1 | (hi >> bit & 1) << 1
+              taken[at] = c ? 1 : 0
+              pixels[at++] = colours[set | c]
+            }
+          }
+        }
+      }
+    }
+    if (mask & 16) this.drawSprites(colours)
+  }
+
+  // The first sprite with a dot in a place has it, even if it then hides behind the background.
+  drawSprites(colours) {
+    const { sprites, pixels, chr, taken } = this
+    const table = this.chrBank * 0x2000 + (this.ctrl & 8 ? 0x1000 : 0)
+    for (let i = 0; i < 256; i += 4) {
+      const top = sprites[i] + 1, look = sprites[i + 2], left = sprites[i + 3]
+      for (let y = 0; y < 8 && top + y < 240; y++) {
+        const line = table + sprites[i + 1] * 16 + (look & 128 ? 7 - y : y), lo = chr[line], hi = chr[line + 8]
+        for (let x = 0; x < 8 && left + x < 256; x++) {
+          const bit = look & 64 ? x : 7 - x, c = lo >> bit & 1 | (hi >> bit & 1) << 1
+          const at = (top + y) * 256 + left + x
+          if (!c || taken[at] & 2) continue
+          if (!(look & 32 && taken[at])) pixels[at] = colours[16 | (look & 3) << 2 | c]
+          taken[at] |= 2
         }
       }
     }
@@ -348,10 +442,15 @@ export class Nes {
       case 'rti': this.setFlags(this.pull()); this.pc = this.pull() | this.pull() << 8; break
       case 'brk': throw new Error(`brk at $${(this.pc - 1).toString(16)}`)
     }
+    if (this.stall) {
+      extra += this.stall
+      this.stall = 0
+    }
     return cycles + extra
   }
 }
 
+const NOISE = [4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068]
 const LENGTHS = [10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30]
 
 // Every official instruction: opcode:mode:cycles, '+' if crossing a page costs one more.
