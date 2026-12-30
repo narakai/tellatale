@@ -12,6 +12,29 @@
   <img src="docs/open.png" width="32%" alt="门开了">
 </p>
 
+## 第二个故事
+
+老头有了第二张卡带，在 [`rpg/`](rpg/) 里。这次他讲故事，而你就在故事里：扮演战士、精灵、矮人或盗贼，去找一条红龙。你来选择怎么做，骰子决定成不成，结果由他一个字母一个字母地讲出来，用的是另一个专门训练的网络。每局都重新发牌。
+
+<p>
+  <img src="docs/rpg-title.png" width="32%" alt="标题画面">
+  <img src="docs/rpg-forest.png" width="32%" alt="森林里的蜘蛛">
+  <img src="docs/rpg-chapel.png" width="32%" alt="教堂里的骷髅">
+</p>
+
+上下选择，A 或 Start 确定和翻页，B 打开背包，Select 开关音乐。按住 A，他会说得快一些。
+
+规则、血量和背包归程序管，老头该知道的事也由程序用卡片告诉网络，网络负责把话说出来。它同样有 208,320 个三值权重，另有 88 张卡片，和一本 773 个词的词典，只能说词典里的词。模拟 400 局，99.5% 的句子说得对，85% 的整局一句不错。每个地方都有自己的曲子。板子和第一张一样，512 KB、mapper 30，还空着 32 KB。它同样只在模拟器里跑过。暂时没有下载，需要自己编译。
+
+    make -C rpg tale        # 生成 build/rpg/tale.nes
+    make -C rpg run-tale    # 在 Mesen 里打开
+    make -C rpg test-tale   # 玩完整局，每个词、每幅画面都和标准答案比对
+    make -C rpg test-rules  # 快速玩很多局，只查规则
+    make -C rpg test-sound  # 逐个音符检查每首曲子和音效
+    python3 rpg/play.py     # 不用 NES，在终端里玩同一个故事
+
+源代码会剧透，建议先玩。
+
 ## 编译
 
 需要 `cc65`、Python 3（只用标准库），以及放在 `tools/mesen/` 里的 Mesen 2。
@@ -215,6 +238,7 @@ PRG：bank 0–28 是网络，其余到 30 为止空着（填噪声），bank 31
 | `train/model.py`、`train/train.py`、`train/mend.py` | 网络和训练 |
 | `model/oldman.json` | 训练好的模型 |
 | `tests/` | 无界面测试：`net.py` 测网络，`run.py` 测整局和损坏的 ROM，`web.py` 测试玩网页 |
+| `rpg/` | 第二个故事：剧情、网络、训练、图片、音乐和测试；6502 代码在 `rpg/rom/` |
 | `docs/` | 本文的图，以及试玩网页：`index.html` 和专门为它写的小型 NES 模拟器 `nes.js` |
 
 ## 改代码前要知道

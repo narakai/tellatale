@@ -14,6 +14,35 @@ hundred years. His memory is terrible. He is sure he knows everything.
   <img src="docs/open.png" width="32%" alt="The door is open">
 </p>
 
+## The second tale
+
+The old man has a second cartridge, in [`rpg/`](rpg/). This time he tells a story, and you are in it: a fighter, an elf,
+a dwarf or a thief on the way to a red dragon. You choose what to do, a die decides how it goes, and he tells what
+came of it, letter by letter, with a network of his own. The cards are dealt anew for every game.
+
+<p>
+  <img src="docs/rpg-title.png" width="32%" alt="The title">
+  <img src="docs/rpg-forest.png" width="32%" alt="A spider in the forest">
+  <img src="docs/rpg-chapel.png" width="32%" alt="A skeleton in the chapel">
+</p>
+
+Up and down choose, A or Start confirms and turns the page, B opens the bag, Select turns the music off and on. Hold A to make him talk faster.
+
+The program keeps the rules, the hearts and the bag, and shows the network what he has to know on cards; the network
+finds the words. It has 208,320 ternary weights again, 88 cards, and a dictionary of 773 words that it cannot leave.
+In 400 simulated games 99.5% of his sentences were right, and 85% of the games had no slip at all. Every place has a
+tune of its own. It is the same board, 512 KB and mapper 30; 32 KB of it are still free. Like the first one, it has only
+run in emulators. There is no download yet: build it yourself.
+
+    make -C rpg tale        # build/rpg/tale.nes
+    make -C rpg run-tale    # open it in Mesen
+    make -C rpg test-tale   # whole games, every word and every picture against the reference
+    make -C rpg test-rules  # many quick games, the rules alone
+    make -C rpg test-sound  # every song and sound, note by note
+    python3 rpg/play.py     # the same tale in a terminal, without a NES
+
+The source gives the story away. Play first.
+
 ## Build
 
 Needs `cc65`, Python 3 (standard library only), and Mesen 2 in `tools/mesen/`.
@@ -283,6 +312,7 @@ Retraining needs PyTorch in `.venv` (Python 3.11):
 | `model/oldman.json` | the trained model |
 | `train/model.py`, `train/train.py`, `train/mend.py` | the network and its training |
 | `tests/` | headless tests: `net.py` the network, `run.py` a whole game and damaged ROMs, `web.py` the page |
+| `rpg/` | the second tale: story, network, training, pictures, music, tests; its 6502 code is in `rpg/rom/` |
 | `docs/` | this page's pictures, and the page to play on: `index.html` with `nes.js`, a small NES written for it |
 
 ## Before you change the code
